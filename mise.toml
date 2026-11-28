@@ -1,5 +1,8 @@
 include = ["mise/shared.toml"]
 
+[task_config]
+includes = ["mise/shared_tasks.toml"]
+
 [tasks."repositories:initialize"]
 description = "Initialize every pinned Git submodule"
 run = "git submodule update --init --recursive"
@@ -30,12 +33,6 @@ if [ -n "${GITHUB_OUTPUT:-}" ]; then
   echo "version={{ vars.rust_version }}" >> "$GITHUB_OUTPUT"
 fi
 '''
-
-[tasks."ci:lint-workflows"]
-description = "Run actionlint with ShellCheck for workspace workflows"
-tools."aqua:rhysd/actionlint" = "{{ vars.actionlint_version }}"
-tools."aqua:koalaman/shellcheck" = "{{ vars.shellcheck_version }}"
-run = "actionlint"
 
 [tasks."ci:packages-integration"]
 description = "Reuse the platform's native Linux package bootstrap; do not replicate its package list"

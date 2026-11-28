@@ -1,0 +1,30 @@
+# Tasks that every consumer repository runs the same way. A consumer includes
+# this file from a pinned workspace revision, for example:
+#   [settings]
+#   experimental = true
+#
+#   [task_config]
+#   includes = ["git::https://github.com/xila-project/workspace.git//mise/shared_tasks.toml?ref=<commit>"]
+# Mise requires the experimental setting for a task include from a git source.
+# A task that the consumer defines with the same name replaces the shared task.
+["ci:format-toml"]
+description = "Check TOML formatting"
+tools.taplo = "{{ vars.taplo_version }}"
+run = "taplo format --check"
+
+["ci:lint-workflows"]
+description = "Run actionlint with ShellCheck on the GitHub Actions workflows"
+tools."aqua:rhysd/actionlint" = "{{ vars.actionlint_version }}"
+tools."aqua:koalaman/shellcheck" = "{{ vars.shellcheck_version }}"
+run = "actionlint"
+
+["ci:toolchain"]
+description = "Install the pinned Rust toolchain and report its version for the shared CI setup"
+tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
+run = '''
+set -eu
+rustc --version
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  echo "version={{ vars.rust_version }}" >> "$GITHUB_OUTPUT"
+fi
+'''

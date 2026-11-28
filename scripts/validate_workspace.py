@@ -62,6 +62,12 @@ def main() -> int:
     if shared.get("bootstrap", {}).get("packages"):
         raise SystemExit("Workspace must not duplicate submodule-native packages")
 
+    # Consumer repositories include these tasks from a pinned revision.
+    shared_tasks = tomllib.loads((ROOT / "mise/shared_tasks.toml").read_text())
+    missing = {"ci:format-toml", "ci:lint-workflows", "ci:toolchain"} - set(shared_tasks)
+    if missing:
+        raise SystemExit(f"mise/shared_tasks.toml lacks shared tasks: {sorted(missing)}")
+
     # Quality checks can run without submodules. When Platforms is initialized,
     # verify the owner still provides the delegated task and package declarations.
     platforms_config = ROOT / "repositories/platforms/mise.ci.toml"
