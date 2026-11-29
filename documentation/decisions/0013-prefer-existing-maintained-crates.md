@@ -2,13 +2,13 @@
 
 - Status: Accepted
 - Date: 2026-11-25
-- Source: Inferred
+- Source: Recorded (https://github.com/xila-project/core/pull/877, https://github.com/xila-project/core/issues/319, https://github.com/xila-project/core/issues/538, https://github.com/xila-project/core/issues/406)
 - Crates: all
 - Review trigger: no maintained crate fits a protocol or format, with the measurements that prove it
 
 ## Context
 
-No recorded decision was found. This record is inferred from the code and the history; it states the probable reasons, not a recorded decision. Xila twice wrote its own protocol code and then replaced it. A hand-written SNTP client was replaced by `sntpc` 0.11 after the pull request was already open (core#882). That cost a review and a rework round. Bluetooth LE uses TrouBLE (core#406) instead of a hand-written host. HTTP heads use `httparse` (core#319).
+Each choice is recorded in a public issue. The SNTP client runs on the `sntpc` crate 0.11 and does not reimplement the protocol (core#877, merged 2026-11-25); core#882 tracks the NTP Pool vendor zone for its default server. HTTP response heads parse with `httparse` over one fixed per-connection buffer; a push parser of 300 to 400 lines was rejected because no maintained `no_std` crate provides it (core#319). Bluetooth LE uses the TrouBLE stack (core#406) instead of a hand-written host. The time zone library is Jiff: measured jiff, chrono-tz and time-tz probes showed that filtered chrono was the smallest but its tables stop recurring transitions at 2100, so Jiff was selected with that size trade-off (core#538). Xila twice wrote its own protocol code and then replaced it. That cost a review and a rework round each time.
 
 ## Decision
 
@@ -17,7 +17,7 @@ Before writing an implementation, search crates.io. The scope is a protocol, sta
 ## Impact on the design priorities
 
 - RAM: reused crates are usually measured by their community. Xila still measures the adapter on 32-bit targets. Not measured here.
-- Flash memory: the SNTP replacement removed about 700 lines of hand-written client code. Not measured in flash.
+- Flash memory: the SNTP replacement removed about 700 lines of hand-written client code. Not measured in flash. The selected time zone library was measured before the choice: 18,300 bytes of Cortex-M code and read-only data for UTC plus Paris, 29,088 bytes for the bundled six zones, 1,963 bytes for UTC only (core#538).
 - CPU time: not measured.
 - Security and stability: maintained crates get upstream fixes. This is a stability gain over hand-written parsers of untrusted data.
 - Maintainability: this is the main gain. Less protocol code to own and review.
@@ -32,6 +32,7 @@ Before writing an implementation, search crates.io. The scope is a protocol, sta
 
 ## References
 
+- [feat(network): add an SNTP client that sets UTC from the network](https://github.com/xila-project/core/pull/877).
 - [time: request an NTP Pool vendor zone and use it as the SNTP default](https://github.com/xila-project/core/issues/882).
 - [Add generic Bluetooth LE subsystem with VFS control API and native mock](https://github.com/xila-project/core/issues/406).
 - [Parse HTTP response heads with httparse and a fixed per-connection buffer](https://github.com/xila-project/core/issues/319).

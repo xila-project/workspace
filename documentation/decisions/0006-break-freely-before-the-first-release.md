@@ -2,13 +2,13 @@
 
 - Status: Accepted
 - Date: 2026-11-19
-- Source: Inferred
+- Source: Recorded (https://github.com/xila-project/workspace/blob/main/AGENTS.md, https://github.com/xila-project/registry/pull/14)
 - Crates: all
 - Review trigger: the first Xila release is cut
 
 ## Context
 
-No recorded decision was found. This record is inferred from the code and the history; it states the probable reasons, not a recorded decision. Nothing was released and there were no external users. The evidence is the history. core#739 landed one breaking change with no deprecation shim. The chain core#753, core#931, core#939 did the same. workspace#19 tracks the 0.1 release.
+The rule is stated in the workspace AGENTS.md section "Compatibility": before 1.0, breaking changes are allowed, and old formats and options are migrated or replaced instead of keeping compatibility layers. The maintainer decided it on 2026-11-11 (no backward-compatibility notes while Xila is not released) and confirmed it on 2026-11-24 for the registry format migration: registry#14 removed the format 1 entries instead of keeping readers for them. Nothing was released and there were no external users. The evidence is the history. core#739 landed one breaking change with no deprecation shim. The chain core#753, core#931, core#939 did the same. workspace#19 tracks the 0.1 release.
 
 ## Decision
 
@@ -33,6 +33,8 @@ As long as Xila is not released, breaking changes are allowed without deprecatio
 
 ## References
 
+- [workspace AGENTS.md (section "Compatibility")](https://github.com/xila-project/workspace/blob/main/AGENTS.md).
+- [feat(registry): move to entry format 2, delete the format 1 entries](https://github.com/xila-project/registry/pull/14).
 - [refactor(abi)!: remove the legacy C ABI](https://github.com/xila-project/core/pull/739).
 - [refactor(io)!: one shared I/O error kind for file systems, the VFS and the network](https://github.com/xila-project/core/pull/753).
 - [refactor(io_error)!: convert errors with From and remove duplicate aliases](https://github.com/xila-project/core/pull/931).
