@@ -12,7 +12,7 @@ Xila applications are written in Rust and C. Developers build them with the regu
 
 ## Decision
 
-Xila uses the regular toolchain of each language. Cargo builds Rust projects. make or CMake builds C projects. Xila host tools may run these tools as subprocesses, for example to build a project before packaging it. They never replace them with a Xila build system. This rule applies to every language Xila supports. The sources of a project stay the source of truth for what is built; package metadata lives in a text file beside the sources, not in the compiled artifact.
+Xila uses the regular toolchain of each language. Cargo builds Rust projects. make or CMake builds C projects. Xila host tools may run these tools as subprocesses, for example to build a project before packaging it. They never replace them with a Xila build system. This rule applies to every language Xila supports. The sources of a project stay the source of truth for what is built. This record does not decide where package metadata lives; tools#21 evaluates that.
 
 ## Impact on the design priorities
 
