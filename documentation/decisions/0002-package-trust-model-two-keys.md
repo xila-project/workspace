@@ -2,7 +2,7 @@
 
 - Status: Superseded by 0014
 - Date: 2026-11-02
-- Source: Recorded (https://github.com/xila-project/registry/issues/3, https://github.com/xila-project/package_manager/blob/main/docs/registry-trust.md)
+- Source: Recorded (https://github.com/xila-project/registry/issues/3, https://github.com/xila-project/package_manager/blob/main/documentation/registry-trust.md)
 - Crates: all
 - Review trigger: the trust chain changes again (see 0014)
 
@@ -35,4 +35,4 @@ Two signing keys exist. The developer (publisher) key signs each `.xpk` manifest
 ## References
 
 - [Publish authenticated static package metadata and validate immutable artifacts](https://github.com/xila-project/registry/issues/3).
-- [package_manager docs/registry-trust.md](https://github.com/xila-project/package_manager/blob/main/docs/registry-trust.md).
+- [package_manager documentation/registry-trust.md](https://github.com/xila-project/package_manager/blob/main/documentation/registry-trust.md).
