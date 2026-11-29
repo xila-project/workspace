@@ -1,7 +1,7 @@
 # 0004. Command line direction
 
 - Status: Accepted
-- Date: 2026-11-02
+- Date: 2026-11-21
 - Source: Recorded (https://github.com/xila-project/tools/pull/1, https://github.com/xila-project/tools/blob/main/AGENTS.md, https://github.com/xila-project/applications/issues/18)
 - Crates: all
 - Review trigger: a new packaging feature appears outside `package_manager`
