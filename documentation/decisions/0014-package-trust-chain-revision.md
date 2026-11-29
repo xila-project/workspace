@@ -41,5 +41,5 @@ The most recent merged code still contains the older developer-key namespace fil
 - [Sign each package with its own key instead of a publisher key](https://github.com/xila-project/package_manager/issues/94).
 - [Publish authenticated static package metadata and validate immutable artifacts](https://github.com/xila-project/registry/issues/3).
 - [registry README.md](https://github.com/xila-project/registry/blob/main/README.md).
-- [registry docs/architecture.md](https://github.com/xila-project/registry/blob/main/docs/architecture.md).
-- [package_manager docs/registry-trust.md](https://github.com/xila-project/package_manager/blob/main/docs/registry-trust.md).
+- [registry documentation/architecture.md](https://github.com/xila-project/registry/blob/main/documentation/architecture.md).
+- [package_manager documentation/registry-trust.md](https://github.com/xila-project/package_manager/blob/main/documentation/registry-trust.md).
