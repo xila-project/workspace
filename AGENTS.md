@@ -1,6 +1,6 @@
 # Project Overview
 
-This is the Xila **multi-repository workspace**: it orchestrates the public `xila-project` repositories as Git submodules under `repositories/`, provides shared CI tooling (composite actions, reusable workflows, pinned tool versions), and runs cross-repository integration checks against the exact pinned submodule revisions. It contains no product source code of its own. Each submodule stays independently buildable, releasable and responsible for its own unit tests, and has its own `AGENTS.md` where present — follow that file when working inside a submodule.
+This is the Xila **multi-repository workspace**: it orchestrates the public `xila-project` repositories as Git submodules under `repositories/`, provides shared CI tooling (composite actions, reusable workflows, pinned tool versions), and runs cross-repository integration checks against the exact pinned submodule revisions. It contains no product source code of its own. Each submodule stays independently buildable, releasable and responsible for its own unit tests, and has its own `AGENTS.md` where present. Follow that file when working inside a submodule.
 
 Layout:
 
@@ -174,3 +174,7 @@ package_manager use independent versions and tags. Only the application SDK,
 Tools and package_manager are intended for crates.io.
 
 See [the Xila release policy](https://github.com/xila-project/core/issues/276).
+
+# Design decisions
+
+Read `documentation/decisions/` before you change a design that a record covers, and add or supersede a record when you make a design choice.

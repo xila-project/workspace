@@ -1,7 +1,7 @@
 <h1>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/brand/header-dark.svg">
-  <img src=".github/brand/header-light.svg" alt="Xila Workspace — Shared tooling and cross-repository integration." width="1280">
+  <img src=".github/brand/header-light.svg" alt="Xila Workspace - Shared tooling and cross-repository integration." width="1280">
 </picture>
 </h1>
 
@@ -172,6 +172,29 @@ GitHub-generated notes for all four repositories. If tagging is interrupted,
 rerun the failed publish job so the same candidate can be verified
 before it finishes.
 
+## Design decisions
+
+The design decisions that concern several Xila repositories are recorded in
+[`documentation/decisions/`](documentation/decisions/). Read that folder before you
+change a design that a record covers.
+
+- [0001. Repository ownership and dependency direction](documentation/decisions/0001-repository-ownership-and-dependency-direction.md)
+- [0002. Package trust model with two keys](documentation/decisions/0002-package-trust-model-two-keys.md)
+- [0003. Application release and registry flow](documentation/decisions/0003-application-release-and-registry-flow.md)
+- [0004. Command line direction](documentation/decisions/0004-command-line-direction.md)
+- [0005. 256 KB RAM target](documentation/decisions/0005-256-kb-ram-target.md)
+- [0006. Break freely before the first release](documentation/decisions/0006-break-freely-before-the-first-release.md)
+- [0007. Rust 1.97 everywhere](documentation/decisions/0007-rust-1-97-everywhere.md)
+- [0008. Native versus Wasm trust model](documentation/decisions/0008-native-vs-wasm-trust-model.md)
+- [0009. No version bumps before the first release](documentation/decisions/0009-no-version-bumps-before-the-first-release.md)
+- [0010. Xila 0.1 release shape](documentation/decisions/0010-xila-0-1-release-shape.md)
+- [0011. D2 diagrams only](documentation/decisions/0011-d2-diagrams-only.md)
+- [0012. Naming and writing style rules in every repository](documentation/decisions/0012-naming-and-writing-style-rules.md)
+- [0013. Prefer existing maintained crates](documentation/decisions/0013-prefer-existing-maintained-crates.md)
+- [0014. Package trust chain with root key and pinned package key](documentation/decisions/0014-package-trust-chain-revision.md)
+- [0015. Non-essential features behind Cargo features](documentation/decisions/0015-non-essential-features-behind-cargo-features.md)
+- [0016. No shared mise tasks through git includes](documentation/decisions/0016-no-shared-mise-tasks-through-git-includes.md)
+- [0017. Optimization objective and priority order](documentation/decisions/0017-optimization-objective-and-priority-order.md)
 <!-- xila:footer:start -->
 
 ---
