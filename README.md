@@ -195,6 +195,7 @@ change a design that a record covers.
 - [0015. Non-essential features behind Cargo features](documentation/decisions/0015-non-essential-features-behind-cargo-features.md)
 - [0016. No shared mise tasks through git includes](documentation/decisions/0016-no-shared-mise-tasks-through-git-includes.md)
 - [0017. Optimization objective and priority order](documentation/decisions/0017-optimization-objective-and-priority-order.md)
+- [0018. Use the regular toolchain of each language](documentation/decisions/0018-use-the-regular-toolchain-of-each-language.md)
 <!-- xila:footer:start -->
 
 ---
