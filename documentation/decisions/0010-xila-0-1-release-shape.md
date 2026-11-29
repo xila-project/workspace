@@ -17,7 +17,7 @@ Xila 0.1 is a preview release. Installing packages on the device is part of it. 
 ## Impact on the design priorities
 
 - RAM: not measured.
-- Flash memory: the flash image set is limited to three boards to keep the release verifiable. Sizes not measured here.
+- Flash memory: the flash image set is limited to three boards to keep the release verifiable. The Arduino Nano 33 BLE image was measured at 404,116 bytes of the 448 KiB application region (88 percent) on 2026-11-22 (workspace#20). The other board images are not measured here.
 - CPU time: not measured.
 - Security and stability: packages declare their minimum Xila version. A device refuses a package that needs a newer system.
 - Maintainability: one version for the system repositories simplifies the release workflow and the lockfiles.
