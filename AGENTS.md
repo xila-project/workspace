@@ -74,6 +74,18 @@ These apply in the workspace and in every submodule. A submodule's own `AGENTS.m
 - **Secrets and privacy.** Never commit secrets, local paths, device serial numbers, network names or personal data. Scripts take secret values from files passed as arguments and never print them.
 - **Hardware.** Flashing and serial-port access to physical boards are done by the maintainer or a session they authorise, never by unattended automation.
 
+## Design priorities
+
+Treat Xila as an optimization problem. The goal is to give the most features. Every change must respect these constraints, in this order of importance:
+
+1. RAM. Xila must run on devices with as little as 256 KB of RAM.
+2. Flash memory, a little less important than RAM.
+3. CPU time, a little less important than flash memory.
+4. Security and stability, a little less important than CPU time.
+5. Maintainability: a small code base, a consistent style and a clear structure.
+
+When two constraints conflict, the higher one wins. A refactor that removes code but adds RAM or flash memory needs a measured reason before merge. Do not remove a security or stability check to save lines. Measure RAM and flash memory on a 32-bit target when a change adds shared, generic or async code.
+
 ## Issue tracking
 
 Every bug, feature, follow-up, upstream problem and design decision gets an issue, even when it is fixed right away or deliberately left alone.
