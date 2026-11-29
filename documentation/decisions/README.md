@@ -7,7 +7,7 @@ This folder holds the decision records of the Xila workspace. Each record is one
 | [0001](0001-repository-ownership-and-dependency-direction.md) | Repository ownership and dependency direction | Accepted | 2026-11-02 |
 | [0002](0002-package-trust-model-two-keys.md) | Package trust model with two keys | Superseded by 0014 | 2026-11-02 |
 | [0003](0003-application-release-and-registry-flow.md) | Application release and registry flow | Accepted | 2026-11-02 |
-| [0004](0004-command-line-direction.md) | Command line direction | Accepted | 2026-11-02 |
+| [0004](0004-command-line-direction.md) | Command line direction | Accepted | 2026-11-21 |
 | [0005](0005-256-kb-ram-target.md) | 256 KB RAM target | Accepted | 2026-11-13 |
 | [0006](0006-break-freely-before-the-first-release.md) | Break freely before the first release | Accepted | 2026-11-19 |
 | [0007](0007-rust-1-97-everywhere.md) | Rust 1.97 everywhere | Accepted | 2026-11-19 |
