@@ -136,6 +136,12 @@ def run_artifacts(repository, run):
     return names.splitlines()
 
 
+# The board files of the Platforms release (Platforms README, "Board release files").
+# Each manifest references other files of the set, so a release needs all of them.
+BOARDS = ("nano-33-ble", "wt32-sc01", "wt32-sc01-plus")
+ESPRESSIF_BOARDS = ("wt32-sc01", "wt32-sc01-plus")
+
+
 def board_release_files():
     files = set()
     for board in BOARDS:
@@ -146,10 +152,6 @@ def board_release_files():
     return frozenset(files)
 
 
-# The board files of the Platforms release (Platforms README, "Board release files").
-# Each manifest references other files of the set, so a release needs all of them.
-BOARDS = ("nano-33-ble", "wt32-sc01", "wt32-sc01-plus")
-ESPRESSIF_BOARDS = ("wt32-sc01", "wt32-sc01-plus")
 BOARD_RELEASE_FILES = board_release_files()
 
 
