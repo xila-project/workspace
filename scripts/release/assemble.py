@@ -136,6 +136,37 @@ def run_artifacts(repository, run):
     return names.splitlines()
 
 
+def board_release_files():
+    files = set()
+    for board in BOARDS:
+        files |= {f"{board}.bin", f"{board}-storage.img", f"{board}-layout.toml",
+                  f"{board}-install.json", f"{board}-update.json"}
+    for board in ESPRESSIF_BOARDS:
+        files.add(f"{board}-bootloader.bin")
+    return frozenset(files)
+
+
+# The board files of the Platforms release (Platforms README, "Board release files").
+# Each manifest references other files of the set, so a release needs all of them.
+BOARDS = ("nano-33-ble", "wt32-sc01", "wt32-sc01-plus")
+ESPRESSIF_BOARDS = ("wt32-sc01", "wt32-sc01-plus")
+BOARD_RELEASE_FILES = board_release_files()
+
+
+def check_board_files(directory):
+    found = {path.name for path in directory.iterdir()}
+    missing = sorted(BOARD_RELEASE_FILES - found)
+    extra = sorted(found - BOARD_RELEASE_FILES)
+    if missing or extra:
+        raise ValueError(
+            "the Platforms board release files do not match: "
+            f"missing {missing or 'none'}, unexpected {extra or 'none'}"
+        )
+    for name in BOARD_RELEASE_FILES:
+        if not (directory / name).is_file():
+            raise ValueError(f"the Platforms board release file {name} is not a regular file")
+
+
 def check_sdk_artifacts(targets, artifacts, run):
     built = {name.removeprefix("xila-sdk-") for name in artifacts if name.startswith("xila-sdk-")}
     missing = sorted(set(targets) - built)
@@ -158,9 +189,11 @@ def collect_downloads(revisions, version, output, targets, core_run):
         binary.chmod(0o755)
         # Only device firmware is released. The Espressif CI images are built
         # with QEMU-only features (virtual display, no entropy source).
-        download(PLATFORMS, platforms_run, "xila-nano-33-ble", output)
-        if not (output / "nano-33-ble.bin").is_file():
-            raise ValueError("missing nano-33-ble.bin in the Platforms CI artifact")
+        boards = staging / "boards"
+        download(PLATFORMS, platforms_run, "xila-nano-33-ble", boards)
+        check_board_files(boards)
+        for name in sorted(BOARD_RELEASE_FILES):
+            shutil.copyfile(boards / name, output / name)
 
         browser_run = find_run(PLATFORMS, "demo.yml", "workflow_run", revisions["platforms"])
         download(PLATFORMS, browser_run, "xila-native-seed", native)
