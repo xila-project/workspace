@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import assemble
-from assemble import check_sdk_artifacts, run_artifacts, sdk_targets
+from assemble import BOARD_RELEASE_FILES, check_board_files, check_sdk_artifacts, run_artifacts, sdk_targets
 
 CORE = Path("repositories/core")
 REVISION = "a" * 40
@@ -81,6 +81,45 @@ class SdkTargetsTests(unittest.TestCase):
         git.side_effect = subprocess.CalledProcessError(128, ["git", "show"])
         with self.assertRaises(subprocess.CalledProcessError):
             sdk_targets(CORE, REVISION)
+
+
+class BoardFileTests(unittest.TestCase):
+    def write(self, directory, names):
+        for name in names:
+            (directory / name).write_bytes(b"board file")
+
+    def test_lists_the_seventeen_documented_files(self):
+        self.assertEqual(len(BOARD_RELEASE_FILES), 17)
+        self.assertIn("wt32-sc01-plus-bootloader.bin", BOARD_RELEASE_FILES)
+        self.assertNotIn("nano-33-ble-bootloader.bin", BOARD_RELEASE_FILES)
+
+    def test_accepts_the_complete_set(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            self.write(directory, BOARD_RELEASE_FILES)
+            check_board_files(directory)
+
+    def test_rejects_a_missing_file(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            self.write(directory, BOARD_RELEASE_FILES - {"wt32-sc01-plus-storage.img"})
+            with self.assertRaisesRegex(ValueError, "missing \\['wt32-sc01-plus-storage.img'\\]"):
+                check_board_files(directory)
+
+    def test_rejects_an_unexpected_file(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            self.write(directory, BOARD_RELEASE_FILES | {"wt32-sc01-plus-1.2.3.bin"})
+            with self.assertRaisesRegex(ValueError, "unexpected \\['wt32-sc01-plus-1.2.3.bin'\\]"):
+                check_board_files(directory)
+
+    def test_rejects_a_directory_in_place_of_a_file(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            self.write(directory, BOARD_RELEASE_FILES - {"wt32-sc01.bin"})
+            (directory / "wt32-sc01.bin").mkdir()
+            with self.assertRaisesRegex(ValueError, "wt32-sc01.bin is not a regular file"):
+                check_board_files(directory)
 
 
 class SdkArtifactTests(unittest.TestCase):
