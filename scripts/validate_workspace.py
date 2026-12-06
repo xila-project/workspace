@@ -2,12 +2,40 @@
 """Validate the workspace's tracked Git submodules without network access."""
 from configparser import ConfigParser
 from pathlib import Path
+import re
 import tomllib
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {"core", "platforms", "applications", "package_manager", "registry", "tools"}
+
+
+def check_mise_version(mise_version: str) -> None:
+    """Require the pinned mise version in each use of jdx/mise-action."""
+    with_version = re.compile(
+        r"^( *)uses: jdx/mise-action@\S+\n\1with:\n\1  version: (.+)$", re.MULTILINE
+    )
+    input_default = re.compile(
+        r'^  mise-version:\n(?:    .*\n)*?    default: "(.+)"$', re.MULTILINE
+    )
+    for file in sorted((ROOT / ".github").rglob("*.yml")):
+        text = file.read_text()
+        uses = len(re.findall(r"uses: jdx/mise-action@", text))
+        if uses == 0:
+            continue
+        found = with_version.findall(text)
+        if len(found) != uses:
+            raise SystemExit(f"{file.relative_to(ROOT)}: every jdx/mise-action must set version")
+        for _, value in found:
+            value = value.strip().strip('"')
+            if value == "${{ inputs.mise-version }}":
+                default = input_default.search(text)
+                value = default.group(1) if default else None
+            if value != mise_version:
+                raise SystemExit(
+                    f"{file.relative_to(ROOT)}: mise version {value} differs from {mise_version}"
+                )
 
 
 def main() -> int:
@@ -77,6 +105,14 @@ def main() -> int:
         }
         if not required.issubset(declared):
             raise SystemExit(f"Platforms is missing native packages: {sorted(required - set(declared))}")
+
+    # Every mise installation in GitHub Actions uses the version from shared.toml.
+    # Versions before 2026.12.0 save the body of a GitHub download error as the
+    # downloaded file and fail with a checksum mismatch (workspace#47).
+    mise_version = shared.get("vars", {}).get("mise_version")
+    if not mise_version:
+        raise SystemExit("mise/shared.toml must define mise_version")
+    check_mise_version(mise_version)
 
     print(f"Validated {len(links)} pinned Xila submodules and delegated platform-native bootstrap")
     return 0

@@ -58,6 +58,12 @@ validating compatibility. Updating a submodule does not push to that repository.
   generation/mode and retains its own `mise.ci.toml` tasks. It exports
   `CARGO_INCREMENTAL=0` for the rest of the job (input
   `incremental-compilation: "true"` keeps Cargo's profile defaults instead).
+- `mise_version` in `mise/shared.toml`: the mise version that every workspace
+  workflow and composite action installs (input `mise-version` of the actions).
+  `workspace:validate` checks each use of `jdx/mise-action`. Consumer
+  repositories must use the same value, because mise versions before 2026.12.0
+  save a GitHub download error as the downloaded file and fail with a checksum
+  mismatch (decision 0019).
 - `.github/workflows/quality.yml`: reusable formatting/actionlint workflow for
   Xila repositories, to be adopted as consumers are migrated.
 - `.github/workflows/ci.yml`: workspace-only integration gate using pinned
@@ -196,6 +202,7 @@ change a design that a record covers.
 - [0016. No shared mise tasks through git includes](documentation/decisions/0016-no-shared-mise-tasks-through-git-includes.md)
 - [0017. Optimization objective and priority order](documentation/decisions/0017-optimization-objective-and-priority-order.md)
 - [0018. Use the regular toolchain of each language](documentation/decisions/0018-use-the-regular-toolchain-of-each-language.md)
+- [0019. Pin the mise version in continuous integration](documentation/decisions/0019-pin-the-mise-version-in-continuous-integration.md)
 <!-- xila:footer:start -->
 
 ---

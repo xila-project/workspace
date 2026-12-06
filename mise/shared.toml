@@ -1,6 +1,8 @@
 # Shared, version-pinned tooling for Xila repositories.
 # Consumers may include this file from a pinned workspace revision.
 [vars]
+# Version of mise that GitHub Actions install. See documentation/decisions/0019-pin-the-mise-version-in-continuous-integration.md.
+mise_version = "2026.12.0"
 rust_version = "1.97.0"
 nightly_version = "nightly-2026-10-12"
 node_version = "24.22.0"

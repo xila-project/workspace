@@ -43,6 +43,8 @@ jobs:
           persist-credentials: false
       - name: "Setup | Activate mise"
         uses: jdx/mise-action@v5.2.2
+        with:
+          version: "2026.12.0"
       - name: "Validate | Release tag, versions and Git revisions"
         run: mise run release:validate
       - name: "Setup | Rust toolchain and build cache"
@@ -85,6 +87,8 @@ jobs:
           persist-credentials: false
       - name: "Setup | Activate mise"
         uses: jdx/mise-action@v5.2.2
+        with:
+          version: "2026.12.0"
       - name: "Setup | Download validated candidate"
         uses: actions/download-artifact@v7
         with:
