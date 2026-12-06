@@ -22,3 +22,4 @@ This folder holds the decision records of the Xila workspace. Each record is one
 | [0016](0016-no-shared-mise-tasks-through-git-includes.md) | No shared mise tasks through git includes | Rejected | 2026-11-28 |
 | [0017](0017-optimization-objective-and-priority-order.md) | Optimization objective and priority order | Accepted | 2026-11-29 |
 | [0018](0018-use-the-regular-toolchain-of-each-language.md) | Use the regular toolchain of each language | Accepted | 2026-11-29 |
+| [0019](0019-firmware-updates-with-two-slots-and-rollback.md) | Firmware updates with two slots, rollback and a signed update manifest | Proposed | 2026-12-06 |

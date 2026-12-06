@@ -196,6 +196,7 @@ change a design that a record covers.
 - [0016. No shared mise tasks through git includes](documentation/decisions/0016-no-shared-mise-tasks-through-git-includes.md)
 - [0017. Optimization objective and priority order](documentation/decisions/0017-optimization-objective-and-priority-order.md)
 - [0018. Use the regular toolchain of each language](documentation/decisions/0018-use-the-regular-toolchain-of-each-language.md)
+- [0019. Firmware updates with two slots, rollback and a signed update manifest](documentation/decisions/0019-firmware-updates-with-two-slots-and-rollback.md) (proposed), with the [firmware update specification](documentation/specifications/firmware-update.md)
 <!-- xila:footer:start -->
 
 ---
