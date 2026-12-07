@@ -1,6 +1,13 @@
 name: Setup Xila Rust toolchain and compilation cache
 description: Prepare the caller repository's mise-pinned Rust toolchain and optionally mr-boxington
 inputs:
+  mise-version:
+    description: >-
+      mise version to install. Keep it equal to mise_version in
+      mise/shared.toml. Do not use a version older than 2026.12.0: it saves the
+      body of a GitHub download error as the downloaded file.
+    required: false
+    default: "2026.12.0"
   toolchain-task:
     description: mise task that emits version=<toolchain> to GITHUB_OUTPUT
     required: false
@@ -48,6 +55,8 @@ runs:
       run: echo 'CARGO_INCREMENTAL=0' >> "$GITHUB_ENV"
     - name: "Setup | Activate mise"
       uses: jdx/mise-action@v5.2.2
+      with:
+        version: ${{ inputs.mise-version }}
     - name: "Setup | Pinned Rust toolchain"
       id: toolchain
       shell: bash

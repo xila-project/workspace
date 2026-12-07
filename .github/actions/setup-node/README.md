@@ -19,6 +19,9 @@ caller repository's committed lockfile and installs dependencies with
 `mise exec -- npm ci`. It never uses floating Node LTS, and its cache contains
 npm downloads, not `node_modules`.
 
+The input `mise-version` selects the mise version. Its default is the
+`mise_version` of `mise/shared.toml`.
+
 The optional `working-directory` and `cache-dependency-path` inputs support
 subprojects. Set `install-dependencies: "false"` for a job that only
 needs the pinned Node toolchain.
