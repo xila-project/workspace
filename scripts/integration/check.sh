@@ -52,6 +52,51 @@ python3 "$platforms/tools/dev/local_overrides.py" \
   --core "$core" --platforms "$platforms" --applications "$applications" \
   --tools "$tools" --package-manager "$package_manager" --output "$patch"
 
+# Cargo ignores a patch when a lockfile holds another version of the crate, for
+# example after a release that this repository has not locked yet. Update those
+# entries so that every build uses the pinned sources.
+for repository in "$platforms" "$applications" "$tools"; do
+  stale="$(python3 - "$patch" "$repository/Cargo.lock" <<'PY'
+import pathlib
+import sys
+import tomllib
+
+
+def load(path):
+    return tomllib.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+
+
+def local_version(directory):
+    version = load(directory / "Cargo.toml")["package"]["version"]
+    if isinstance(version, str):
+        return version
+    for parent in directory.parents:
+        workspace = load(parent / "Cargo.toml").get("workspace") if (parent / "Cargo.toml").is_file() else None
+        if workspace:
+            return workspace["package"]["version"]
+    raise SystemExit(f"No workspace version for {directory}")
+
+
+patches = load(sys.argv[1])["patch"]
+for package in load(sys.argv[2])["package"]:
+    source = package.get("source", "")
+    if not source.startswith("git+"):
+        continue
+    url = source.removeprefix("git+").split("?")[0].split("#")[0]
+    patch = patches.get(url, {}).get(package["name"])
+    if patch and local_version(pathlib.Path(patch["path"])) != package["version"]:
+        print(f"--package={package['name']}@{package['version']}")
+PY
+  )"
+  if [[ -n "$stale" ]]; then
+    mapfile -t packages <<< "$stale"
+    (
+      cd "$repository"
+      cargo update --config "$patch" "${packages[@]}"
+    )
+  fi
+done
+
 # Platforms assembles every other repository; the tools workspace also builds
 # the `xila` command line, which Platforms does not link.
 for repository in "$platforms" "$tools"; do

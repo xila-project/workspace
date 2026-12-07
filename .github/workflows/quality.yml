@@ -22,6 +22,8 @@ jobs:
           persist-credentials: false
       - name: "Setup | Activate mise"
         uses: jdx/mise-action@v5.2.2
+        with:
+          version: "2026.12.0"
       - name: "Lint | Rust formatting"
         run: mise run ci:format-rust
       - name: "Lint | TOML formatting"
