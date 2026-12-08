@@ -1,6 +1,6 @@
 # 0017. Optimization objective and priority order
 
-- Status: Accepted
+- Status: Superseded by 0021
 - Date: 2026-11-29
 - Source: Recorded (https://github.com/xila-project/platforms/pull/273, https://github.com/xila-project/workspace/issues/20, https://github.com/xila-project/workspace/issues/25)
 - Crates: all
