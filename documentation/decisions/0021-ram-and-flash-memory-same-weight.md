@@ -23,7 +23,7 @@ When two constraints conflict, the higher one wins. When a change trades RAM for
 
 ## Impact on the design priorities
 
-- RAM and flash memory: the same weight, the two highest constraints. Every change reports its RAM cost and its flash cost on 32-bit targets.
+- RAM and flash memory: the same weight, the two highest constraints. A change that adds shared, generic or async code reports its RAM cost and its flash cost, measured on a 32-bit target.
 - CPU time: a little less important than RAM and flash memory.
 - Security and stability: a little less important than CPU time. Checks are never traded for fewer lines.
 - Maintainability: the smallest criterion: the smallest code base and a consistent style. Measurements are required when a change touches RAM or flash memory.
