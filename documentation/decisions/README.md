@@ -10,7 +10,7 @@ This folder holds the decision records of the Xila workspace. Each record is one
 | [0004](0004-command-line-direction.md) | Command line direction | Accepted | 2026-11-21 |
 | [0005](0005-256-kb-ram-target.md) | 256 KB RAM target | Accepted | 2026-11-13 |
 | [0006](0006-break-freely-before-the-first-release.md) | Break freely before the first release | Accepted | 2026-11-19 |
-| [0007](0007-rust-1-97-everywhere.md) | Rust 1.97 everywhere | Accepted | 2026-11-19 |
+| [0007](0007-rust-1-97-everywhere.md) | Rust 1.97 everywhere | Superseded by 0022 | 2026-11-19 |
 | [0008](0008-native-vs-wasm-trust-model.md) | Native versus Wasm trust model | Accepted | 2026-11-19 |
 | [0009](0009-no-version-bumps-before-the-first-release.md) | No version bumps before the first release | Accepted | 2026-11-19 |
 | [0010](0010-xila-0-1-release-shape.md) | Xila 0.1 release shape | Accepted | 2026-11-21 |
@@ -25,3 +25,4 @@ This folder holds the decision records of the Xila workspace. Each record is one
 | [0019](0019-pin-the-mise-version-in-continuous-integration.md) | Pin the mise version in continuous integration | Accepted | 2026-12-06 |
 | [0020](0020-make-cryptographic-algorithms-replaceable.md) | Make cryptographic algorithms replaceable | Accepted | 2026-12-08 |
 | [0021](0021-ram-and-flash-memory-same-weight.md) | RAM and flash memory with the same weight | Accepted, supersedes 0017 | 2026-12-08 |
+| [0022](0022-rust-1-100-everywhere.md) | Rust 1.100 everywhere | Accepted, supersedes 0007 | 2026-12-10 |
