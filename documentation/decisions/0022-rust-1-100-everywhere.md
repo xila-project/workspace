@@ -2,7 +2,7 @@
 
 - Status: Accepted, supersedes 0007
 - Date: 2026-12-10
-- Source: Recorded (https://github.com/xila-project/workspace/issues/56, https://github.com/xila-project/platforms/pull/413, https://github.com/xila-project/core/issues/1174)
+- Source: Recorded (https://github.com/xila-project/workspace/issues/56, https://github.com/xila-project/platforms/pull/413, https://github.com/xila-project/platforms/pull/414, https://github.com/xila-project/core/issues/1174)
 - Crates: all
 - Review trigger: esp-rs publishes a new toolchain base
 
@@ -32,6 +32,7 @@ Every Xila repository pins the toolchain at 1.100.0 and declares `rust-version =
 ## Consequences
 
 - Xtensa 1.100 does not report `target_feature="windowed"`. The `xila-native-loader` build script takes the call ABI from its target list only (xila-project/core#1174).
+- With Rust 1.99 and later, the `Reset` handler of `xtensa-lx-rt` 0.23.0 does not reach `main`, although the firmware links. Platforms stays on `esp-hal` 1.2.3 and takes `xtensa-lx-rt` from the `esp-hal-v1.2.3` tag until the upgrade to `esp-hal` 1.3 (Platforms record 0049, xila-project/platforms#414). A successful build does not prove that Xtensa firmware starts: boot the boards after each toolchain change.
 - The flash growth is tracked in xila-project/core#1175 and xila-project/applications#444.
 
 ## References
