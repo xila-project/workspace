@@ -2,19 +2,19 @@
 
 - Status: Accepted, supersedes 0007
 - Date: 2026-12-10
-- Source: Recorded (https://github.com/xila-project/workspace/issues/56, https://github.com/xila-project/platforms/pull/413, https://github.com/xila-project/platforms/pull/414, https://github.com/xila-project/core/issues/1174)
+- Source: Recorded (https://github.com/xila-project/workspace/issues/56, https://github.com/xila-project/platforms/pull/414, https://github.com/xila-project/core/issues/1174)
 - Crates: all
 - Review trigger: esp-rs publishes a new toolchain base
 
 ## Context
 
-Record 0007 pins every Xila repository at Rust 1.97, the base of the esp-rs Xtensa toolchain at that time. Record 0007 also says to raise the version only when esp-rs publishes a new base, and then in every repository at once.
+Record 0007 pins every Xila repository at Rust 1.97, the base of the esp-rs Xtensa toolchain at that time. It raises the version only when esp-rs publishes a new base, and then in every repository at once.
 
-esp-rs published the Xtensa toolchain `v1.100.0.0` as a full release on 10 November 2026. The releases `v1.98.0.0`, `v1.98.1.0` and `v1.99.0.0` were prereleases, so 1.100 is the first new base after 1.97. `esp-hal` 1.3.0 needs Rust 1.100 (xila-project/platforms#413).
+esp-rs published the Xtensa toolchain `v1.100.0.0` as a full release on 10 November 2026. The releases `v1.98.0.0`, `v1.98.1.0` and `v1.99.0.0` were prereleases, so 1.100 is the first new base after 1.97. `esp-hal` 1.3.0 needs Rust 1.100. The upgrade to it is open work (xila-project/platforms#413).
 
 ## Decision
 
-Every Xila repository pins the toolchain at 1.100.0 and declares `rust-version = "1.100"`. The Xtensa toolchain is `1.100.0.0`. No API newer than Rust 1.100 is used anywhere. The other rules of record 0007 stay: raise the version only when esp-rs publishes a new base, and update every repository at once. The nightly toolchain with `build-std` for Rust native executables stays separate.
+Every Xila repository pins the toolchain at 1.100.0, or uses a newer nightly for `build-std`, and declares `rust-version = "1.100"`. The Xtensa toolchain is `1.100.0.0`. No API newer than Rust 1.100 is used anywhere. The other rules of record 0007 stay: raise the version only when esp-rs publishes a new base, and update every repository at once. The nightly toolchain with `build-std` for Rust native executables stays separate.
 
 ## Impact on the design priorities
 
@@ -33,10 +33,10 @@ Every Xila repository pins the toolchain at 1.100.0 and declares `rust-version =
 
 - Xtensa 1.100 does not report `target_feature="windowed"`. The `xila-native-loader` build script takes the call ABI from its target list only (xila-project/core#1174).
 - With Rust 1.99 and later, the `Reset` handler of `xtensa-lx-rt` 0.23.0 does not reach `main`, although the firmware links. Platforms stays on `esp-hal` 1.2.3 and takes `xtensa-lx-rt` from the `esp-hal-v1.2.3` tag until the upgrade to `esp-hal` 1.3 (Platforms record 0049, xila-project/platforms#414). A successful build does not prove that Xtensa firmware starts: boot the boards after each toolchain change.
-- The flash growth is tracked in xila-project/core#1175 and xila-project/applications#444.
+- The flash growth is accepted. The measurements are in xila-project/core#1175 and xila-project/applications#444, both closed.
 
 ## References
 
 - [Tracking issue: move every repository to Rust 1.100](https://github.com/xila-project/workspace/issues/56).
 - [Record 0007: Rust 1.97 everywhere](0007-rust-1-97-everywhere.md).
-- [esp-hal 1.3 upgrade](https://github.com/xila-project/platforms/pull/413).
+- [esp-hal 1.3 upgrade, open](https://github.com/xila-project/platforms/pull/413).
