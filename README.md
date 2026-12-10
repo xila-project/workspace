@@ -55,9 +55,9 @@ validating compatibility. Updating a submodule does not push to that repository.
 
 - `.github/actions/setup-rust/`: reusable composite action for mise, pinned
   Rust toolchain and opt-in mr-boxington cache; the caller decides its cache
-  generation/mode and retains its own `mise.ci.toml` tasks. It exports
-  `CARGO_INCREMENTAL=0` for the rest of the job (input
-  `incremental-compilation: "true"` keeps Cargo's profile defaults instead).
+  generation/mode and retains its own `mise.ci.toml` tasks. It does not set
+  `CARGO_INCREMENTAL`: Cargo 1.99 and later turn incremental compilation off
+  when `CI` is set.
 - `mise_version` in `mise/shared.toml`: the mise version that every workspace
   workflow and composite action installs (input `mise-version` of the actions).
   `workspace:validate` checks each use of `jdx/mise-action`. Consumer
