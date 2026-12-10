@@ -1,6 +1,6 @@
 # 0007. Rust 1.97 everywhere
 
-- Status: Accepted
+- Status: Superseded by 0022
 - Date: 2026-11-19
 - Source: Recorded (https://github.com/xila-project/core/pull/704, https://github.com/xila-project/applications/blob/main/AGENTS.md, https://github.com/xila-project/platforms/blob/main/AGENTS.md)
 - Crates: all

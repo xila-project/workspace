@@ -203,6 +203,9 @@ change a design that a record covers.
 - [0017. Optimization objective and priority order](documentation/decisions/0017-optimization-objective-and-priority-order.md)
 - [0018. Use the regular toolchain of each language](documentation/decisions/0018-use-the-regular-toolchain-of-each-language.md)
 - [0019. Pin the mise version in continuous integration](documentation/decisions/0019-pin-the-mise-version-in-continuous-integration.md)
+- [0020. Make cryptographic algorithms replaceable](documentation/decisions/0020-make-cryptographic-algorithms-replaceable.md)
+- [0021. RAM and flash memory with the same weight](documentation/decisions/0021-ram-and-flash-memory-same-weight.md)
+- [0022. Rust 1.100 everywhere](documentation/decisions/0022-rust-1-100-everywhere.md)
 <!-- xila:footer:start -->
 
 ---
