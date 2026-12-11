@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 20
     env:
       MISE_ENV: ci
+      CARGO_BUILD_WARNINGS: deny
     steps:
       - name: "Setup | Checkout sources"
         uses: actions/checkout@v7
