@@ -6,6 +6,8 @@
 
 This document specifies firmware updates for Xila boards: the flash layouts, the update file, its signature, the update procedure, the confirmation after boot, the rollback, the anti-rollback version and the boot chain. It states what each board supports. It does not describe code that exists. Section 13 lists the implementation steps and their owners.
 
+Section 16 (2026-12-12) describes an alternative with one firmware slot and a copy hook in the bootloader, with its measurements and a comparison. The maintainer chooses between the two designs (section 14, item 9).
+
 ## 1. Terms
 
 | Term | Meaning |
@@ -410,6 +412,7 @@ The owners follow workspace record 0001: signing and verification logic belongs 
 6. MCUboot on the Nano 33 BLE in place of the Arduino bootloader, and any UICR write.
 7. The file extension `.xfu`.
 8. The confirmation durations of section 7.1.
+9. Two slots (sections 3.1 and 7) or one slot with a copy hook in the bootloader (section 16) on the WT32-SC01 Plus, and delta updates or host updates only on the classic WT32-SC01 (section 16.6).
 
 ## 15. Measurements that are missing
 
@@ -422,3 +425,239 @@ None of these exist on 2026-12-06. Each implementation step must add its own.
 - CPU cost of LittleFS on an encrypted storage partition.
 - Size of the seed in the 4,063,232-byte storage partition.
 - Behaviour at power loss during each write of `update-state`.
+
+## 16. Alternative: one firmware slot and a copy hook in the bootloader
+
+- Status: proposed on 2026-12-12 as an alternative to the two slots of section 3.1. Not decided (section 14, item 9).
+- Measurements: taken on 2026-12-12 on a Linux computer. No board was flashed and no serial port was opened.
+
+This section describes an update that fits the current layouts of the WT32 boards. It adds no second firmware slot. The running firmware stores the update file in the storage partition. A small hook in the ESP-IDF second-stage bootloader copies it into the single firmware partition.
+
+### 16.1 Principle
+
+| Term | Meaning |
+| --- | --- |
+| Copy hook | A function in the second-stage bootloader. ESP-IDF calls it after `bootloader_init()` and before it reads the partition table (`bootloader_after_init`, ESP-IDF bootloader hooks). It is the only Xila code in the bootloader. |
+| Update record | A data structure in a new `update-state` partition. It tells the copy hook where the update file is and which SHA-256 values the result must have. |
+| Journal | A flash sector after the update record. Each 32-bit word is one completion marker: erased (`0xFFFFFFFF`) means not done, zero means done. A word is written once and never erased by the copy hook. |
+| CTZ skip list | The LittleFS layout of file data. Block n of a file (n > 0) starts with ctz(n) + 1 block pointers of 4 bytes. ctz(n) is the number of trailing zero bits of n. Block 0 has no pointer. |
+
+Procedure:
+
+1. The running firmware downloads the update file into the storage partition (LittleFS). It uses the chunk buffer of section 6 and does the manifest checks of section 6, step 2. It does not write the firmware partition.
+2. It checks the SHA-256 of the payload against the signed manifest.
+3. It writes the update record and erases the journal. Then it requests a restart.
+4. At the next boot, the copy hook checks the SHA-256 of the payload in LittleFS, writes the firmware partition chunk by chunk, marks each chunk in the journal, checks the SHA-256 of the firmware partition and marks the trial boot. The bootloader then loads the new firmware image as usual.
+5. The new firmware confirms as in section 7.1: it writes the `confirmed` word of the journal. After any reset before the confirmation, the copy hook writes the previous update file back (rollback).
+
+The firmware partition, the storage partition and their offsets do not change. The host update through the ROM download mode stays the last recovery path.
+
+### 16.2 Update file payload
+
+The firmware image in the update file is compressed. The image is cut into chunks of 32 KiB. Each chunk is an independent raw deflate stream (RFC 1951), or a stored copy if deflate does not make it smaller. A table gives the end offset of each chunk. Independent chunks let the copy hook start a chunk again after a power loss without the state of the decompressor.
+
+Compressed sizes in bytes (deflate level 9 with zlib, xz with preset 9 extreme), images of Platforms `fe5c298`:
+
+| Board | Image | One deflate stream | Chunks of 16 KiB | Chunks of 32 KiB | Chunks of 64 KiB | xz |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| WT32-SC01 | 2,825,024 | 1,532,927 (54.3 %) | 1,571,042 (55.6 %) | 1,554,351 (55.0 %) | 1,547,030 (54.8 %) | 1,291,488 (45.7 %) |
+| WT32-SC01 Plus | 3,483,728 | 2,019,066 (58.0 %) | 2,067,683 (59.4 %) | 2,045,965 (58.7 %) | 2,034,259 (58.4 %) | 1,717,868 (49.3 %) |
+
+Chunks of 32 KiB cost 0.7 percentage points against one stream. xz is 9 percentage points smaller, but the ROM has no LZMA decoder, and an LZMA decoder does not fit the bootloader region (16.4).
+
+The manifest of section 4.1 signs `image_sha256` only. This option also needs signed values for the payload: a payload kind (image, deflate chunks, in-place delta), `payload_sha256` and, for a delta, `source_sha256`. The 128-byte manifest body has 31 reserved bytes, which is not sufficient. The manifest body must grow, with format version 2 ([package_manager#115](https://github.com/xila-project/package_manager/issues/115)).
+
+### 16.3 Update record and journal
+
+A new `update-state` partition at `0x9000`, size `0x3000`, on both WT32 boards. Its content is the update record and the journal, not the ESP-IDF `otadata` of section 3.1. The range `0x9000`-`0x10000` is unused in both layouts today. No other partition moves, and the storage partition is kept. The partition table gets one entry. The bootloader cannot change over the air, so a host installation writes the new bootloader and the new partition table once, without the seed.
+
+| Offset | Size | Content | Writer |
+| --- | --- | --- | --- |
+| `0x9000` | 8 KiB | Update record | Firmware |
+| `0xB000` | 4 KiB | Journal | Copy hook. The `confirmed` word: firmware. |
+
+The update record holds a magic, a format version, its size and a checksum. It holds two sources: source 0 is the new update file, source 1 is the previous update file. For each source: the payload offset in the file (after the manifest), the payload size, the image size, the number of chunks, the number of blocks, the SHA-256 of the payload, the SHA-256 of the image, the table of chunk end offsets, and the LittleFS blocks of the file as 16-bit block numbers. Two sources for the Plus use 3,120 bytes (107 chunks and 501 blocks each). The offsets and sizes of the firmware and storage partitions are constants of the board layout in the copy hook, not record fields. A damaged record then cannot erase the bootloader or the partition table.
+
+The firmware gets the block list from the CTZ skip list of the closed file. It reads the head block and the size from the LittleFS file structure (`lfs_file_t.ctz`, available through `littlefs2-sys`, not through the public LittleFS functions). Then it follows the first pointer of each block back to block 0. The copy hook needs no LittleFS code: the data of block n starts at offset 4 x (ctz(n) + 1). This rule was checked with littlefs 2.11 (littlefs-python 0.19.2): each block of two files of 2,046,157 and 2,046,245 bytes was found at the computed offset, and the first pointer of each block named the previous block. Core uses littlefs 2.9. The CTZ layout is part of the on-disk format version 2.
+
+LittleFS does not move the data blocks of a file that is not written. CTZ blocks are copy-on-write, and the wear leveling (`block_cycles`) relocates only metadata pairs. The firmware can use the file system normally after it wrote the record. It must not write, truncate or delete the two update files until the journal shows `confirmed`, `rollback done` or `failed`.
+
+The firmware writes the record in this order: erase the journal, erase the record sectors, write the record without its magic, write the magic. A power loss during this sequence leaves no valid record.
+
+Journal words: `verified` and `done` for each source, one word for each chunk of each source, `trial`, `confirmed`, `failed`. A power loss during the write of a word can leave it neither erased nor zero. The copy hook then does the step again and writes zero again. NOR flash accepts this second write, because it only clears bits.
+
+### 16.4 Copy hook
+
+Procedure at each boot:
+
+1. Read the record and the journal. If no valid record exists, or `failed`, `confirmed` or `done` of source 1 is set: return. The boot continues as usual.
+2. If `trial` is not set, apply source 0:
+   1. If `verified` is not set: compute the SHA-256 of the payload through the block list. If it does not match: set `failed` and return. The firmware partition is not changed.
+   2. For each chunk that is not done: read its compressed bytes through the block list, decompress them into a 32 KiB buffer with the ROM inflate function, erase the 8 sectors of the chunk, write them, mark the chunk.
+   3. Compute the SHA-256 of the firmware partition over the image size. If it matches: mark `done` and `trial`, and return. The bootloader starts the new image. If it does not match: continue with step 3.
+3. If `trial` is set and `confirmed` is not, the trial boot ended with a reset. Apply source 1 in the same way and return. If source 1 does not exist or does not apply: set `failed` and return.
+
+Functions:
+
+| Function | Source | Flash cost |
+| --- | --- | --- |
+| `tinfl_decompress` | ROM of the ESP32 (`0x4005ef30`) and the ESP32-S3 (`0x40000828`), declared in ESP-IDF `esp_rom/include/miniz.h` | None |
+| SHA-256 | `bootloader_sha256_*`, already linked for the image digest check, hardware SHA | None |
+| Flash read, erase and write | `bootloader_flash_read`, `bootloader_flash_erase_sector`, `bootloader_flash_write` | 284 bytes for erase and write, which the default bootloader does not link |
+| Watchdog | `wdt_hal_feed` for the RTC watchdog. The bootloader starts it with 9 seconds, and the copy takes longer. | Included below |
+
+RAM: the copy hook uses a work area in the SRAM that the application uses later (`0x3FFB0000` on the ESP32, `0x3FC90000` on the ESP32-S3). The copy ends before the bootloader loads the application segments, so this is possible. The data segment of the ESP32-S3 bootloader is 20 KiB and cannot hold the chunk buffer. The work area is 60,144 bytes: record 8,192, journal 4,096, input 4,096, chunk 32,768 and inflate state 10,992. The running firmware uses no additional RAM, and the bootloader memory is reclaimed as before (Platforms record 0053). The implementation must check the work area against the bootloader linker script and the ROM data of each chip.
+
+Bootloader sizes in bytes. ESP-IDF v6.1.1 (`051e4c4e`), toolchain `esp-15.2.0_20251204`, `idf.py bootloader` with the flash size, mode and frequency of each board. The prototype hook has 275 lines of C: record, journal, block list, ROM inflate, SHA-256, watchdog and rollback.
+
+| Bootloader | ESP32 (classic) | ESP32-S3 (Plus) |
+| --- | ---: | ---: |
+| Region today | 28,672 (`0x1000`-`0x8000`) | 32,768 (`0x0`-`0x8000`) |
+| espflash 4.7.0 (today) | 25,856 | 22,032 |
+| ESP-IDF v6.1.1, default configuration | 25,904 | 20,656 |
+| Same with `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` (two slots, section 7) | Not built | 20,720 |
+| Default configuration, log level warning | 24,080 | 18,832 |
+| Default configuration, no log | 18,240 | 13,952 |
+| Full-image copy hook, log level information | 27,296 (1,376 free) | 22,000 (10,768 free) |
+| Full-image copy hook, log level warning | 25,408 (3,264 free) | Not built |
+| Delta copy hook (16.6), log level information | 29,552 (880 too large) | Not built |
+| Delta copy hook (16.6), log level warning | 27,664 (1,008 free) | Not built |
+
+The full-image copy hook adds 1,392 bytes on the ESP32 and 1,344 bytes on the ESP32-S3. It fits the current bootloader region of both boards. If the region becomes too small later, the smallest change is to move the partition table from `0x8000` to `0xC000` and `update-state` to `0xD000`. The bootloader region then grows by 16 KiB. The firmware and storage partitions do not move, and the storage is kept. The change needs a host installation and the new value of `ESP_BOOTLOADER_ESP_IDF_CONFIG_PARTITION_TABLE_OFFSET` in the firmware.
+
+Power-loss test, host simulation:
+
+- Setup: the prototype hook compiled for Linux, zlib in place of the ROM inflate, OpenSSL SHA-256, and a NOR flash model. A write can only clear bits. An erase sets `0xFF`. A power cut applies half of the interrupted write, or 1,500 bytes of the interrupted erase. The flash image has 16 MiB, the Plus layout, the old image in the firmware partition and a LittleFS 2.11 storage partition with the new and the previous update files, among 60 other files.
+- Runs: power cuts after 0, 1, 2, 3, 5, 17, 40, 101, 211, 400, 777 and 1,000 flash operations, again at each boot until the hook finished.
+- Results: in all 12 runs, the update produced the new image (with up to 18 power cuts) and the rollback produced the previous image (with up to 18 power cuts). No write tried to set a bit. A damaged byte in the update file stopped the update before the first erase and set `failed`. A confirmed trial boot kept the new image.
+- Limit: the simulation does not test the ROM functions. The next step is a test in the Espressif QEMU emulator (Platforms record 0020), then on a board.
+
+Update time, estimate, not measured: the copy erases and writes the image once, 851 sectors for the Plus image. With typical values of a serial NOR flash (45 ms for a 4 KiB sector erase, 0.4 ms for a 256-byte page), this is about 38 seconds of erase and 5 seconds of write, plus the SHA-256 and inflate time. A 32 KiB block erase (typically 120 ms) reduces the erase time to about 13 seconds. The screen shows nothing during the copy, because the copy runs before the firmware. A rollback takes the same time again. With two slots, the firmware writes the inactive slot while Xila runs, and the restart takes no additional time.
+
+### 16.5 Security
+
+| Check | Two slots | One slot with copy hook |
+| --- | --- | --- |
+| Signature of the manifest, board, layout revision, security version | Firmware, before the first write | Firmware, before it writes the record |
+| SHA-256 of the transferred bytes | Firmware, on the inactive slot at `FINISH` | Firmware, on the file in LittleFS. Then the copy hook, before its first erase. |
+| SHA-256 of the firmware image | Firmware, on the inactive slot | Copy hook, on the firmware partition after the copy |
+| Image check at each boot without Secure Boot | ESP-IDF bootloader: appended SHA-256 of the image, integrity only | Same |
+
+Without Secure Boot, the two designs give the same protection. In both, the running firmware is the only component that verifies a signature, and the bootloader trusts the flash. The copy hook takes the expected SHA-256 values from the record, and the firmware copied them from the verified manifest. A change of the update file after the verification, for example by an application with file system access, changes the payload SHA-256, and the copy hook stops before it erases anything. To change the record, a component needs raw write access to the flash. The firmware device accepts no flash address from its caller (Core record 0332), and the raw flash devices must stay out of reach of applications. A person who can write the flash can replace the firmware partition directly in both designs.
+
+Requirements of this option:
+
+- The manifest signs `payload_sha256` and `image_sha256` (16.2).
+- Only the firmware update backend writes `update-state`.
+- The record holds only values from a verified manifest and block numbers from the file system.
+
+With Secure Boot v2 ([platforms#350](https://github.com/xila-project/platforms/issues/350), ESP32-S3 only):
+
+- The ESP-IDF bootloader verifies the RSA-3072 signature of the image after the copy hook returns. An image without a valid signature does not start. The next reset finds `trial` without `confirmed`, and the copy hook restores the previous file. The copy hook should call the Secure Boot verification of `bootloader_support` before it marks `trial`, so that it restores the previous file at once.
+- With flash encryption, the copy hook writes the firmware partition with `bootloader_flash_write(..., true)`. This needs 32-byte alignment, which the 4 KiB sectors meet. It reads an encrypted storage partition with decryption. `update-state` stays unencrypted.
+- The size of a Secure Boot bootloader with the copy hook is not measured. Secure Boot also adds a 4 KiB signature sector, so the 32,768-byte region can become too small. Then the partition table moves, as described in 16.4 or in section 3.1.
+
+The classic WT32-SC01 has no Secure Boot v2 (section 11.2).
+
+### 16.6 Classic WT32-SC01: delta updates
+
+Full images do not fit: a compressed image has 1,554,351 bytes, and the storage partition has 851,968 bytes, of which the default hierarchy needs about 288 KiB.
+
+A delta update file holds a patch from one release image to the next one. The in-place patch of detools (0.53.1, MIT license, C library at commit `a7cc538`) writes the new image over the old image in the same partition. It works in steps of one segment (64 KiB). First it moves the old image up into the free space at the end of the partition. Then it writes each segment of the new image from data that lies above that segment. A step never reads the data that it overwrites, so a step that a power loss interrupted can run again. detools reports each finished step through a `step_set` callback and reads the last finished step through `step_get` at the next start. A patch applies only to the exact image that it was made from.
+
+Patch sizes in bytes, real images of the WT32 boards:
+
+| Update | From | To | bsdiff4 (bzip2) | detools in-place, lzma | detools in-place, heatshrink | detools in-place, no compression, then one deflate stream | Reverse patch, same format |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| WT32-SC01, one day of `main` (#433, #402, #400, #435) | `1185e4e`, 2,819,472 | `fe5c298`, 2,825,024 | 187,298 | 163,373 | 252,449 | 193,198 (6.8 %) | 191,776 |
+| WT32-SC01, esp-hal 1.2.3 to 1.3.0 | `fe5c298`, 2,825,024 | Branch of platforms#413, 2,836,560 | 285,601 | 251,377 | 369,218 | 290,200 (10.2 %) | 280,902 |
+| WT32-SC01 Plus, one day of `main` | `1185e4e`, 3,479,824 | `fe5c298`, 3,483,728 | 286,083 | 262,154 | 386,878 | 299,485 (8.6 %) | Not measured |
+
+The in-place patches use segments of 64 KiB and the size of the firmware partition as memory size. Segments of 4 KiB make the patches 3 % to 7 % larger. The `xtensa-lx106` data format of detools does not make the patches smaller (164,152 against 163,701 bytes for a sequential patch).
+
+The copy hook uses deflate (ROM) in place of the compression of detools. The lzma support of detools needs liblzma and a dictionary in RAM. heatshrink adds 972 bytes of code and makes the patch 30 % larger. At a resume, detools reads the patch again from its start, so one deflate stream for the whole patch is sufficient.
+
+Storage: the patch stays in LittleFS until the confirmation, and a rollback needs a reverse patch from the new image to the old one. Measured in a LittleFS 2.11 image of the classic storage partition, with a 294,912-byte file in place of the default hierarchy:
+
+- One-day update: the forward and reverse patches (384,974 bytes) fit. The file system uses 696,320 of 851,968 bytes.
+- esp-hal upgrade: the two patches (571,102 bytes) do not fit (`LFS_ERR_NOSPC`). The forward patch alone fits, and the update then has no rollback.
+
+Bootloader: the delta copy hook replaces the chunk copy with detools in-place (no compression, no file input and output). It adds a 4 KiB write buffer, because `bootloader_flash_write` accepts only 4-byte aligned addresses, sizes and buffers, and detools writes any length. detools alone, linked for the ESP32, is 2,143 bytes of code and constant data, without `memcpy` and `memset` (ROM). The bootloader with the delta copy hook is 27,664 bytes at log level warning (1,008 bytes free) and 29,552 bytes at log level information (880 bytes too large). The bootloader then loses its information messages. Work area: 64,240 bytes of application SRAM at boot, and 156 bytes of detools state.
+
+Power-loss test, host simulation as in 16.4, classic layout, one-day patches: power cuts after 0, 1, 3, 17, 40, 101, 211, 400, 1,000 and 1,900 operations. The update produced the new image (with up to 31 power cuts), the reverse patch produced the old image (with up to 31 power cuts), and no write tried to set a bit. A damaged byte in the patch stopped the update before the first erase.
+
+Limits:
+
+- The default classic image has no Wi-Fi: the `wifi` feature does not link with the default features of this board. The board cannot download a patch. A computer must copy the patch into LittleFS, and with a computer the ROM download mode does the same job with no new code.
+- The delta update works only from an official release image. A board with another build needs a host update.
+- Each release must publish forward and reverse patches for each supported earlier release.
+- If the copy hook or detools has a defect that a patch triggers during the update, the partition holds neither image. Only a host update repairs the board. The simulation found no such defect, but it used two patches only.
+- The in-place patch needs at least two free segments (128 KiB) at the end of the partition. The classic partition (3,276,800 bytes) accepts images up to 3,145,728 bytes.
+- Update time, estimate, not measured: the in-place patch erases and writes the partition about twice (move, then patch), about 70 seconds with 4 KiB sector erase at typical values.
+
+### 16.7 Existing bootloaders
+
+MCUboot v2.5.0 (`725d63c`), Espressif port `boot/espressif`, built with ESP-IDF v6.0 (`662a3be3`) as hardware abstraction layer and the same toolchain. The port refuses ESP-IDF v6.1.1: it requires 6.0.0. Sizes in bytes:
+
+| Bootloader configuration | ESP32 | ESP32-S3 |
+| --- | ---: | ---: |
+| MCUboot, default: swap with scratch, SHA-256 only, no signature | 30,928 | 28,064 |
+| MCUboot, overwrite only, Ed25519 (TinyCrypt) | 46,688 | 43,792 |
+| MCUboot, overwrite only, Ed25519, serial recovery | 53,904 | 51,024 |
+| Bootloader region today | 28,672 | 32,768 |
+| Default MCUboot region (`CONFIG_ESP_BOOTLOADER_SIZE`) | 61,440 | 61,440 |
+
+MCUboot findings:
+
+- Modes of the Espressif port: swap with scratch (default), swap with move, swap with offset, overwrite only, direct XIP and RAM load. Every mode reads the update from a secondary slot, which is a raw flash area of the flash map. The Espressif port has no single-slot mode.
+- MCUboot cannot take the update from a file system or a list of extents. A flash map backend that maps the secondary slot onto LittleFS blocks would also receive the writes and erases of MCUboot on the trailer of that slot.
+- Compressed images: `bootutil` has code paths for `MCUBOOT_DECOMPRESS_IMAGES` (a secondary slot smaller than the primary slot), but the upstream repository has no decompressor. The LZMA2 decompressor is in the nRF Connect SDK of Nordic. The Espressif port does not enable the option.
+- Image format: the Espressif port loads an image with the MCUboot header, a load header (magic `0xace637d3`) with one IRAM, one DRAM, one IROM and one DROM region, and the TLV trailer. Zephyr and NuttX link their images for this format. esp-hal and espflash produce the ESP-IDF application image, with several segments that the ESP-IDF bootloader maps. No MCUboot support was found in esp-hal 1.2 and 1.3. A converter, or new linker scripts and startup code for esp-hal, would be necessary. This was not tried.
+- Ed25519 signatures and serial recovery are supported (`CONFIG_ESP_SIGN_ED25519`, `CONFIG_ESP_MCUBOOT_SERIAL`), with the sizes above.
+- Without a signature check, MCUboot fits the region of the Plus (28,064 of 32,768 bytes) but not the region of the classic board. With Ed25519 it needs a region of about 48 KiB, and the default region of the port is 60 KiB. The partition table and the firmware partition then move.
+- For the Nano 33 BLE, section 11.3 stays valid.
+
+embassy-boot 0.7.0 (README of the crate and the crates.io index, read on 2026-12-12):
+
+- Partitions: BOOTLOADER, ACTIVE, DFU and BOOTLOADER STATE. DFU must be at least one page larger than ACTIVE. This is a second slot.
+- It swaps ACTIVE and DFU page by page, with a trial boot and a rollback when the application does not mark the boot as good.
+- Ed25519 (`ed25519-dalek` or `ed25519-salty` features): the application verifies the signature when it marks the update. The bootloader does not verify at boot.
+- Ports exist for nRF, STM32, RP and CH32 chips. No port runs as the ESP32 or ESP32-S3 second-stage bootloader. A port would be a new bootloader written for Xila, which the maintainer excludes.
+
+### 16.8 Comparison
+
+Sizes in bytes. "Estimate" marks values that are not measured.
+
+| Subject | Two slots, ESP-IDF bootloader (sections 3.1 and 7) | One slot, ESP-IDF bootloader with full-image copy hook | One slot, ESP-IDF bootloader with delta copy hook | MCUboot, Espressif port | embassy-boot |
+| --- | --- | --- | --- | --- | --- |
+| Boards | Plus | Plus. Classic: the file does not fit. | Classic | Plus. Classic: no room for a secondary slot. | None: no ESP32 port |
+| Bootloader size | 20,720 (ESP32-S3) | 22,000 (ESP32-S3), 27,296 (ESP32) | 27,664 at log level warning (ESP32) | 43,792 (ESP32-S3) and 46,688 (ESP32) with Ed25519 | Not applicable |
+| Layout change | Partition table to `0x10000`, two slots of 6 MiB, storage erased | One new partition in an unused range, storage kept | Same | Bootloader region of about 48 KiB with Ed25519, and a secondary slot | Second slot |
+| Storage on the Plus | 4,063,232 (today 12,517,376) | 12,517,376, minus about 2.0 MB for the current update file and 4.1 MB during an update. With a 6 MiB firmware partition for the image with TLS: 10,420,224. | Not applicable | Like two slots | Like two slots |
+| Storage on the classic board | Does not fit | Does not fit | 851,968, minus 384,974 for a one-day update with rollback. A larger update fits only without rollback. | Does not fit | Does not fit |
+| Own code in the bootloader | None, configuration only | 275 lines of C (prototype) | 359 lines of C and detools (third party) | None, but an image converter for esp-hal | A new port |
+| RAM of the running firmware | Chunk buffer of section 6 | Same | Same | Same | Same |
+| RAM during boot | ESP-IDF default | 60,144 of application SRAM | 64,240 of application SRAM | MCUboot default, not measured | Not applicable |
+| Update time | Written while Xila runs, normal restart | About 45 s at boot, estimate | About 70 s at boot, estimate | Overwrite: like the copy. Swap: longer. | Swap |
+| Rollback | Bootloader selects the other slot, no copy | Copy of the previous file, about 45 s, estimate | Reverse patch, only if it fits the storage | Swap modes only | Yes |
+| Power-loss safety | `otadata` with two sectors and a sequence number. The active slot is never written. | Journal. Simulated with torn writes and erases. | Journal and detools steps. Simulated with torn writes and erases. | Swap status in the slot trailer | Page swap with a state partition |
+| Brick risk: a computer is necessary | A confirmed firmware that cannot do the next update | Same, plus a defect in the copy hook. The source is checked before the first erase. | Same, plus a defect in the hook or detools during the patch leaves no image | Same as two slots, plus the image conversion | Not applicable |
+| Code to maintain | Backend with `esp-bootloader-esp-idf`, bootloader build | Copy hook (cannot change over the air), record writer and block walk in the firmware, payload compression in `tools` | Same, plus pinned detools and patches for each pair of releases | MCUboot build, image conversion, imgtool signing | Not applicable |
+
+### 16.9 Recommendation for each board
+
+This is not a decision. The maintainer chooses (section 14, item 9).
+
+- **WT32-SC01 Plus: one slot with the full-image copy hook.** It keeps 12,517,376 bytes of storage instead of 4,063,232, with no change of the firmware or storage partitions for the default image (3,483,728 bytes in the 4 MiB partition). It adds 1,344 bytes to a bootloader region that keeps 10,768 bytes free, and no RAM at run time. The own code is one ESP-IDF hook of about 275 lines that uses the ROM inflate function and existing bootloader functions. The costs: the board is unavailable for about 45 seconds while the bootloader copies (estimate), and a defect in the hook cannot be repaired over the air. Choose two slots if no Xila code in the bootloader is acceptable, or if the update and the rollback must take no time at boot. The image with TLS (5,036,152 bytes) needs a larger firmware partition in both designs: with one slot of 6 MiB, the storage has 10,420,224 bytes. The signed manifest authenticates the file without TLS, so an HTTP source works with the 4 MiB partition.
+- **WT32-SC01 (classic): host updates only, as in [platforms#351](https://github.com/xila-project/platforms/issues/351).** The delta copy hook works in the simulation and fits the bootloader region at log level warning, with 1,008 bytes free. But the default image has no Wi-Fi to download a patch, a rollback fits the storage only for small updates, and a defect during a patch leaves no image. Revisit when the default classic image has a network transport.
+- **MCUboot and embassy-boot: not recommended on these boards.** MCUboot with Ed25519 does not fit the current bootloader regions (43,792 and 46,688 bytes against 32,768 and 28,672), needs a raw secondary slot in all its modes, and needs an image format that esp-hal does not produce. embassy-boot has no ESP32 port and needs a second slot. MCUboot stays the reference for a Cortex-M board with room for a second slot (section 11.3).
+- **Arduino Nano 33 BLE:** no change (section 3.3).
+
+### 16.10 Open points
+
+- Test the copy hook in the Espressif QEMU emulator, then on a board, with power cuts.
+- Measure the copy time, the inflate speed and the gain of a 32 KiB block erase on each board.
+- Measure the bootloader with Secure Boot v2 and the copy hook on the ESP32-S3.
+- Check the work area addresses against the bootloader linker script and the ROM data of each chip.
+- Define manifest format version 2 with the payload kind and `payload_sha256` ([package_manager#115](https://github.com/xila-project/package_manager/issues/115)).
+- Define how a board gets the previous update file for its first rollback after a host installation. Proposed: the firmware downloads the update file of its running version and compares `image_sha256` with the SHA-256 of its own firmware partition. Without a previous file, the firmware refuses the update.
