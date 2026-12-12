@@ -60,6 +60,10 @@ The three reference boards differ:
 - The SMP protocol of mcumgr on the device: the firmware device already gives a transport-independent interface. SMP stays an option for MCUboot serial recovery.
 - Confirmation by the user or by an application: an application must not be able to block or force the rollback.
 
+## Alternative under evaluation
+
+One firmware slot with a copy hook in the ESP-IDF bootloader (2026-12-12, [section 16 of the specification](../specifications/firmware-update.md)). The firmware stores the compressed update file in LittleFS, and a hook of the ESP-IDF bootloader copies it into the firmware partition, with a journal for power loss and a rollback from the previous file. On the WT32-SC01 Plus it keeps 12,517,376 bytes of storage instead of 4,063,232 and adds 1,344 bytes to the bootloader. On the classic WT32-SC01 only delta updates fit. Decision 1 and decision 3 stay proposed until the maintainer chooses between the two designs.
+
 ## Consequences
 
 - The move of a WT32-SC01 Plus to the new layout is a host installation that erases the storage partition.
