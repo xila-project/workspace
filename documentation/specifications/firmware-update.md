@@ -245,7 +245,7 @@ Before the first erase of the inactive slot, the backend makes `update-state` se
 | --- | --- | --- |
 | `ACTIVATE` | Firmware | Selected, state `New` |
 | First boot | Bootloader | `PendingVerify`, then the bootloader starts the new slot |
-| Health checks pass, `CONFIRM` | Firmware | `Valid` |
+| The boot reaches the mount of the update device, `CONFIRM` | Firmware | `Valid` |
 | Any reset before `CONFIRM` | Bootloader, at the next boot | `Aborted`, then the bootloader starts the previous slot |
 
 The bootloader changes `New` to `PendingVerify` and `PendingVerify` to `Aborted` only when it is built with `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`. The bootloader that Platforms takes from espflash 4.7.0 uses the default configuration. The `esp-bootloader-esp-idf` documentation says that the espflash bootloaders "might not include OTA support". Platforms must therefore build the second-stage bootloader from a pinned ESP-IDF release with a committed configuration, and pin its digest in the board manifest as it does today (Platforms record 0039). This keeps Platforms record 0019: ESP-IDF code stays outside the firmware.
@@ -254,23 +254,19 @@ A new firmware image gets one trial boot. A reset during the trial boot causes a
 
 ### 7.1 Confirmation
 
-A system component in the firmware confirms the trial boot. An application or a user does not. The component sends `CONFIRM` when all these conditions are true:
+The firmware confirms the trial boot itself. An application or a user does not. The Espressif firmware confirms when the boot reaches the mount of `/devices/system/firmware`: after the storage partition is mounted and the drivers and the kernel have started, and before the startup application or the login screen starts. It confirms before it mounts the device, and it does not mount the device if the confirmation fails, so that no update can erase the only slot that starts. A reset or a panic before this point causes the rollback.
 
-- the storage partition is mounted;
-- every executor is healthy, as reported by the watchdog supervisor, for 60 seconds without interruption;
-- the startup application or the login screen runs.
-
-If the conditions are not true 180 seconds after boot, the component requests a restart. The restart causes the rollback. The two durations are first values. Adjust them after measurements on the board.
+Planned work ([platforms#349](https://github.com/xila-project/platforms/issues/349)): a confirmation after health checks, for example every executor healthy for a time without interruption and the startup application or the login screen running, with a restart if the checks do not pass in time. The durations need measurements on the board.
 
 A confirmed firmware image can still have a defect that prevents the next update, for example a broken Wi-Fi driver. The host update stays available as the recovery path as long as the ROM download mode is not disabled (section 11.1).
 
 ### 7.2 Watchdog
 
-A firmware image that stops without a reset would block the rollback until a person removes power. The hardware watchdog of [core#1088](https://github.com/xila-project/core/issues/1088) closes this gap. The firmware starts the watchdog before the health checks of a trial boot. A stalled executor then causes a watchdog reset, and the bootloader starts the previous slot.
+A firmware image that stops without a reset before the confirmation would block the rollback until a person removes power. The `watchdog` Cargo feature (the operating system watchdog over the `TIMG1` main watchdog timer, [core#1088](https://github.com/xila-project/core/issues/1088)) resets the board when an executor stalls, and the bootloader then starts the previous slot.
 
-The ESP-IDF bootloader starts the RTC watchdog with a timeout of 9 seconds by default (`CONFIG_BOOTLOADER_WDT_ENABLE`). The firmware must keep a watchdog active from the bootloader to the confirmation. The implementation must check that the esp-hal start-up code does not leave a time without a watchdog during a trial boot.
+The `firmware-update` feature does not require the `watchdog` feature. The default features of the WT32-SC01 Plus include both. Without `watchdog`, the rollback still works for a panic or a restart loop, but not for a firmware image that stops without a reset before the confirmation.
 
-Without the `watchdog` Cargo feature, the rollback still works for a panic or a restart loop. It does not work for a firmware image that stops without a reset. A board that enables `firmware-update` must also enable `watchdog`.
+The ESP-IDF bootloader starts the RTC watchdog with a timeout of 9 seconds by default (`CONFIG_BOOTLOADER_WDT_ENABLE`). Nobody has checked yet that no time without a watchdog exists between the bootloader and the confirmation. This check is part of the planned health-check confirmation (section 7.1).
 
 ### 7.3 Report after a rollback
 
@@ -307,7 +303,7 @@ Storage compatibility across a trial boot:
 - Before the confirmation, the new firmware image must not change the storage partition in a way that the previous firmware image cannot read. A format migration runs only after the confirmation.
 - After the confirmation, the previous firmware image is not expected to run again.
 
-The firmware formats the storage partition when it finds no file system. During a trial boot this action is forbidden: the firmware must fail the health checks instead. A wrong storage offset then causes a rollback and not a data loss.
+With the `storage-format` feature, the firmware formats the storage partition when it finds no file system. It does not check the trial state before it formats. Planned work ([platforms#349](https://github.com/xila-project/platforms/issues/349)): during a trial boot, fail the boot instead of formatting, so that a wrong storage offset causes a rollback and not a data loss.
 
 ## 10. Host update and first installation
 
@@ -405,7 +401,7 @@ What Xila takes from each:
 | 2 | `package_manager`, `registry` | `firmware_keys` role in `root.json`. The registry root needs a new signature from the offline root key. |
 | 3 | `tools` | `xila firmware` commands: create, sign, verify and inspect an update file ([tools#31](https://github.com/xila-project/tools/issues/31)). |
 | 4 | `platforms` | WT32-SC01 Plus: layout revision 2, custom bootloader with rollback, Espressif backend of `FirmwareBackend`, `firmware-update` feature, QEMU test of update and rollback ([platforms#349](https://github.com/xila-project/platforms/issues/349)). |
-| 5 | `core` | Watchdog (core#1088). Confirmation component and health checks. Update of the `firmware_update` README, which still names the ESP-IDF application functions (core#526). |
+| 5 | `core` | Watchdog (core#1088, done). Health checks for the confirmation (planned, section 7.1). Update of the `firmware_update` README, which still names the ESP-IDF application functions (core#526). |
 | 6 | `applications` | Updater program: file source first, HTTPS source second. |
 | 7 | `workspace` | The release scripts collect and publish the update files. |
 | 8 | `platforms` | Secure Boot v2 and flash encryption, only after a maintainer decision ([platforms#350](https://github.com/xila-project/platforms/issues/350)). |
@@ -421,7 +417,7 @@ The owners follow workspace record 0001: signing and verification logic belongs 
 5. Hardware anti-rollback with eFuse bits on each board.
 6. MCUboot on the Nano 33 BLE in place of the Arduino bootloader, and any UICR write.
 7. The file extension `.xfu`.
-8. The confirmation durations of section 7.1.
+8. The durations of the planned health-check confirmation of section 7.1.
 9. Two slots (sections 3.1 and 7) or one slot with a copy hook in the bootloader (section 16) on the WT32-SC01 Plus, and delta updates or host updates only on the classic WT32-SC01 (section 16.6).
 
 ## 15. Measurements that are missing
