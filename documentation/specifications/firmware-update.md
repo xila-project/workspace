@@ -69,7 +69,8 @@ New layout, layout revision 2:
 | `bootloader` | Second-stage bootloader | `0x0` | `0x10000` (64 KiB) | The current bootloader is 22,032 bytes. |
 | `partition-table` | Partition table | `0x10000` | `0x1000` | Moved from `0x8000`. |
 | `update-state` | ESP-IDF `otadata` | `0x11000` | `0x2000` | Two sectors of 4 KiB. |
-| reserved | None | `0x13000` | `0xD000` | Erased. Kept for later boot data. |
+| `update-floors` | Custom data (type `0x40`, subtype `0x00`) | `0x13000` | `0x2000` | Two copies of the floor record (section 8). |
+| reserved | None | `0x15000` | `0xB000` | Erased. Kept for later boot data. |
 | `firmware-a` | ESP-IDF `ota_0` | `0x20000` | `0x600000` (6,291,456) | 64 KiB aligned. |
 | `firmware-b` | ESP-IDF `ota_1` | `0x620000` | `0x600000` (6,291,456) | 64 KiB aligned. |
 | `storage` | LittleFS | `0xC20000` | `0x3E0000` (4,063,232) | 992 blocks of 4,096 bytes. |
@@ -196,7 +197,7 @@ The firmware key is a new role. `root.json` (format version 3) gets a `firmware_
 
 A device verifies an update manifest with this chain: `root.pub` (compiled in), then a `root.json` signed by that root key, then one of its firmware keys, then the manifest signature, then the SHA-256 of the firmware image. The verifier tries each firmware key, as the registry verifier does.
 
-The package manager stores only the root key, the root version and the policy floor of each repository, not `root.json`. The updater therefore sends `root.json` and its signature with each update (section 6), and the backend verifies them against the compiled `root.pub`. The backend takes firmware keys only from this `root.json`. It never takes them from the root of another repository or from a root trusted on first use: those roots prove only that they are consistent, not that the official root key signed them. The backend does not yet keep a minimum root version, so it accepts an older `root.json` that the root key signed ([platforms#572](https://github.com/xila-project/platforms/issues/572)).
+The package manager stores only the root key, the root version and the policy floor of each repository, not `root.json`. The updater therefore sends `root.json` and its signature with each update (section 6), and the backend verifies them against the compiled `root.pub`. The backend takes firmware keys only from this `root.json`. It never takes them from the root of another repository or from a root trusted on first use: those roots prove only that they are consistent, not that the official root key signed them. The backend refuses a `root.json` with a version lower than the stored root version floor (section 8). It does not yet keep a policy floor for `root.json` ([platforms#572](https://github.com/xila-project/platforms/issues/572)).
 
 Reasons for a dedicated role:
 
@@ -236,7 +237,9 @@ The stack use of the Ed25519 verification and the linked flash size are not meas
 
 ## 7. Trial boot, confirmation and rollback
 
-The WT32-SC01 Plus uses the boot selection of the ESP-IDF second-stage bootloader. The firmware reads and writes `update-state` with the `esp-bootloader-esp-idf` crate (0.6, `ota` and `ota_updater` modules).
+The WT32-SC01 Plus uses the boot selection of the ESP-IDF second-stage bootloader. The firmware reads and writes the two `update-state` entries with the `esp_idf` module of `xila-firmware-update-backend`. Each write is one sector erase and one 32-byte write, so `ACTIVATE` sets the selection and the state `New` in the same write. A power loss during a write leaves an entry with a wrong CRC-32, and the bootloader starts the previous selection. Platforms record 0075 gives the order of the writes. The `OtaUpdater` of `esp-bootloader-esp-idf` 0.7 is not used: it selects the slot and sets `New` in two writes.
+
+Before the first erase of the inactive slot, the backend makes `update-state` select the running slot if it selects the inactive one. After `ACTIVATE`, the backend refuses every new update stream until the next start. A stream that fails or closes before a verified `FINISH` thus never starts.
 
 | Step | Actor | `update-state` of the new slot |
 | --- | --- | --- |
@@ -279,11 +282,12 @@ A rollback after a failed trial boot is a functional revert. Anti-rollback is a 
 
 - Each firmware image has a `security_version`. The firmware build takes it from `XILA_FIRMWARE_SECURITY_VERSION` (0 when it is not set). It increases only when a release fixes a vulnerability that must not return. It is not the Xila version.
 - The update manifest carries the same number in a signed field.
-- The floor of a device is the `security_version` of its running firmware image.
-- The backend refuses an update manifest with a `security_version` lower than the floor (`Error::SecurityVersion`).
+- The device stores two floors in the `update-floors` partition: the security version floor and the root version floor. The floor record has two copies, each with a sequence number and a CRC-32. A write goes to the sector of the older copy.
+- The security version floor of an update is the higher of the stored floor and `XILA_FIRMWARE_SECURITY_VERSION` of the running firmware. The backend refuses an update manifest with a lower `security_version`, and a `root.json` with a version lower than the root version floor (`Error::SecurityVersion`).
+- `ACTIVATE` records the `security_version` of the manifest, the version of `root.json` and the selected slot in the floor record. When the firmware of that slot confirms itself, it raises the stored floors to these versions. The floors are thus bound to the signed manifest, not to a build setting.
 - An update to an older Xila version with the same `security_version` is allowed.
 
-After a rollback, the previous firmware image runs again, and the floor is its `security_version`. This is correct: the new image was never confirmed.
+After a rollback, the previous firmware image runs again, and the floors do not change. This is correct: the new image was never confirmed.
 
 This check is a software policy. It protects against a downgrade through the update procedure. It does not protect against a person who writes the flash through the serial port or with a flash programmer. Only Secure Boot with the eFuse security version protects against that.
 
@@ -291,7 +295,7 @@ Hardware anti-rollback on the ESP32-S3 (`CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK`) s
 
 ## 9. Storage partition and seed
 
-- An over-the-air update writes only the inactive slot and `update-state`. It never writes the storage partition.
+- An over-the-air update writes only the inactive slot, `update-state` and `update-floors`. It never writes the storage partition.
 - A host update writes only `firmware-a` and erases `update-state`. The published update manifest of nanoflash already keeps the storage partition (Platforms record 0039).
 - Only a first installation or a layout change writes the seed. Both erase the storage partition.
 - The seeded packages are not part of the firmware image. After an update, the package manager updates them from the registry, with the existing package trust chain. The firmware signature does not authenticate the content of the storage partition (Core record 0332).
@@ -311,7 +315,7 @@ The firmware formats the storage partition when it finds no file system. During 
 | --- | --- | --- | --- |
 | First installation | nanoflash installation manifest | Bootloader, partition table, `firmware-a`, seed | Erased |
 | Host update | nanoflash update manifest | `firmware-a`, erased `update-state` | Kept |
-| Over-the-air update | Updater program on the device | Inactive slot, `update-state` | Kept |
+| Over-the-air update | Updater program on the device | Inactive slot, `update-state`, `update-floors` | Kept |
 
 Before a host update, the `xila` command line verifies the update file on the computer with the same manifest check as the device: signature, board, partition table digest and SHA-256. On a board without Secure Boot, this check protects against a wrong or damaged file. It does not protect against a person with physical access to the board.
 
