@@ -1,7 +1,7 @@
 # Firmware update specification
 
 - Status: Proposed with decision record [0023](../decisions/0023-firmware-updates-with-two-slots-and-rollback.md)
-- Date: 2026-12-06
+- Date: 2026-12-06. Updated on 2026-12-19: sections 3.4, 4.1, 4.2, 5, 6, 8 and 10 follow the implementation (xila-project/package_manager#116 and #152, xila-project/platforms#575 and #576).
 - Design issue: [core#526](https://github.com/xila-project/core/issues/526)
 
 This document specifies firmware updates for Xila boards: the flash layouts, the update file, its signature, the update procedure, the confirmation after boot, the rollback, the anti-rollback version and the boot chain. It states what each board supports. It does not describe code that exists. Section 13 lists the implementation steps and their owners.
@@ -116,9 +116,11 @@ Two slots do not fit: two 448 KiB slots and the bootloader use 960 KiB of the 1,
 
 Decision: the Nano 33 BLE keeps one firmware partition and host updates only ([platforms#351](https://github.com/xila-project/platforms/issues/351)), through the SAM-BA writer of nanoflash (Platforms record 0039). The layout does not change. Section 11.3 gives the boot chain options.
 
-### 3.4 Layout revision
+### 3.4 Layout identity
 
-Each board layout gets a `revision` number in its `layout.toml`. The revision increases when an offset or a size changes. The firmware build reads it and compiles it in. An update manifest names the layout revision of its firmware image. A device refuses an update file for another revision, because that firmware image would look for the storage partition at another offset. The current layouts are revision 1. The new WT32-SC01 Plus layout is revision 2.
+An update manifest names the layout of its firmware image by the SHA-256 of the binary partition table of the board: the 3,072 bytes that `nanoflash layout write --format espressif` creates and that the device reads at the partition table offset. A device computes the SHA-256 of its own partition table and refuses an update file with another digest, because that firmware image would look for the storage partition at another offset. A change of any offset, size, type or name changes the digest.
+
+`layout.toml` has no revision field: nanoflash refuses unknown fields. "Revision 1" and "revision 2" in this document are names of the WT32-SC01 Plus layouts before and after the move to two slots, not stored numbers.
 
 ## 4. Update file
 
@@ -142,18 +144,19 @@ All integers are little-endian. Reserved bytes are zero. A parser refuses a mani
 | 8 | 2 | `format_version` | 1 |
 | 10 | 1 | `image_kind` | 0: application firmware image. Other values are refused. |
 | 11 | 1 | reserved | 0 |
-| 12 | 4 | `layout_revision` | Layout revision of the board (section 3.4) |
+| 12 | 4 | `security_version` | Section 8 |
 | 16 | 32 | `board` | Board identifier of the nanoflash manifest, for example `wt32-sc01-plus`. 1 to 32 bytes of `a`-`z`, `0`-`9` and `-`, then zero bytes. |
-| 48 | 4 | `security_version` | Section 8 |
-| 52 | 2 | `version_major` | Xila version of the firmware image |
-| 54 | 2 | `version_minor` | |
-| 56 | 2 | `version_patch` | |
-| 58 | 6 | reserved | 0 |
-| 64 | 8 | `image_size` | Number of bytes of the firmware image. Not zero. |
-| 72 | 32 | `image_sha256` | SHA-256 of the firmware image |
-| 104 | 24 | reserved | 0 |
+| 48 | 2 | `version_major` | Xila version of the firmware image |
+| 50 | 2 | `version_minor` | |
+| 52 | 2 | `version_patch` | |
+| 54 | 2 | reserved | 0 |
+| 56 | 8 | `image_size` | Number of bytes of the firmware image. Not zero. |
+| 64 | 32 | `image_sha256` | SHA-256 of the firmware image |
+| 96 | 32 | `layout_sha256` | SHA-256 of the partition table of the board (section 3.4) |
 
-The manifest has a fixed size and a fixed layout. A device parses it without an allocator. The 192 bytes fit the 256-byte metadata field of the `BEGIN` command of the firmware device (Core `libraries/firmware_update`, byte ABI v1).
+`xila-firmware-manifest` of package_manager implements this table.
+
+The manifest has a fixed size and a fixed layout. A device parses it without an allocator. It travels in the data stream of the firmware device, after `root.json` and its signature (section 6), not in the `BEGIN` metadata.
 
 ### 4.2 Signature
 
@@ -167,7 +170,7 @@ the 128 bytes of the manifest body
 
 The message is 158 bytes. The verifier uses strict Ed25519 verification on the exact bytes (`xila-package-verification`). The domain separator prevents the use of a firmware signature as a registry or package signature.
 
-The signature covers the firmware image through `image_sha256`. It also covers the board, the layout revision, the size and the security version. The device takes every update decision from signed fields only.
+The signature covers the firmware image through `image_sha256`. It also covers the board, the partition table digest, the size and the security version. The device takes every update decision from signed fields only.
 
 ### 4.3 Firmware image
 
@@ -189,9 +192,11 @@ The update manifest does not replace the image format of the platform. The bootl
 | Boot key (optional) | RSA-3072 | Offline | ESP32-S3 bootloader and firmware image for Secure Boot v2 | SHA-256 digest in eFuse |
 | Flash encryption key (optional) | XTS-AES | Generated for each device | Nothing. It encrypts the flash. | eFuse key block |
 
-The firmware key is a new role. `root.json` gets a `firmware_keys` list with at most 4 keys, beside `repository_keys`. The offline root key signs `root.json`. A new `root.json` therefore rotates or revokes a firmware key without a firmware update. A key must not hold two roles: a firmware key is not a root key, a repository key or a package key.
+The firmware key is a new role. `root.json` (format version 3) gets a `firmware_keys` list with at most 4 keys, beside `repository_keys`. Each key names its signature suite. A reader skips a firmware key with a suite that it does not know, and logs it, instead of refusing the whole `root.json`, so that a new suite can overlap with Ed25519 under the root policy (workspace record 0020). A firmware key is a tagged Ed25519 key. A verifier never takes one component of a hybrid key. The offline root key signs `root.json`. A new `root.json` therefore rotates or revokes a firmware key without a firmware update. A key must not hold two roles: a firmware key is not a root key, a repository key or a package key.
 
-A device verifies an update manifest with this chain: `root.pub` (compiled in), then the newest `root.json` that the device trusts, then one of its firmware keys, then the manifest signature, then the SHA-256 of the firmware image. The device trusts the newest of the `root.json` compiled into the firmware and the `root.json` that the package manager stored after verification. The verifier tries each firmware key, as the registry verifier does.
+A device verifies an update manifest with this chain: `root.pub` (compiled in), then a `root.json` signed by that root key, then one of its firmware keys, then the manifest signature, then the SHA-256 of the firmware image. The verifier tries each firmware key, as the registry verifier does.
+
+The package manager stores only the root key, the root version and the policy floor of each repository, not `root.json`. The updater therefore sends `root.json` and its signature with each update (section 6), and the backend verifies them against the compiled `root.pub`. The backend takes firmware keys only from this `root.json`. It never takes them from the root of another repository or from a root trusted on first use: those roots prove only that they are consistent, not that the official root key signed them. The backend does not yet keep a minimum root version, so it accepts an older `root.json` that the root key signed ([platforms#572](https://github.com/xila-project/platforms/issues/572)).
 
 Reasons for a dedicated role:
 
@@ -199,7 +204,7 @@ Reasons for a dedicated role:
 - The root key signs only `root.json`. Its use for each release would expose it.
 - A firmware key that is compiled into the firmware as a second trust anchor cannot be revoked without an update that the same key signs.
 
-Core record 0332 stays valid: the firmware device accepts no key and no slot from its caller. The backend in Platforms gets `root.pub` and the compiled `root.json` through trusted composition.
+Core record 0332 stays valid: the firmware device accepts no key and no slot from its caller. The backend in Platforms gets `root.pub` through trusted composition, at build time. The `root.json` in the stream is not trust material from the caller: the backend accepts it only with a valid signature of the compiled root key.
 
 The update manifest signature is required on every board, also with Secure Boot v2. core#526 advised against a second signature beside the Secure Boot signature. This specification decides otherwise for three reasons. Secure Boot is optional for each board, and a board without it would have no authentication. The Secure Boot signature does not name the board, the layout revision or the security version. The firmware already links SHA-256 and Ed25519 for packages, so the manifest check adds little code; the exact cost is not measured.
 
@@ -207,9 +212,9 @@ The update manifest signature is required on every board, also with Secure Boot 
 
 The transport is not part of this specification. An updater program reads the update file from a file, an HTTPS server or another source and writes it to `/devices/system/firmware`. The firmware device and its transaction rules are in Core `libraries/firmware_update` (Core records 0310 and 0332).
 
-1. The updater reads the first 192 bytes of the update file.
-2. `BEGIN` with the image size and the 192 bytes as metadata. The backend checks, in this order: the length, the magic, the format version, the image kind, the reserved bytes, the signature, the board, the layout revision, the security version (section 8) and the image size against the slot size. It writes nothing before all checks pass.
-3. The updater writes the firmware image in chunks of at most 4,096 bytes. The backend erases each 4 KiB sector of the inactive slot immediately before the first write to it. It updates a SHA-256 state with each chunk.
+1. `BEGIN` with the size of the stream and 8 bytes of metadata: the length of `root.json` and the length of its signature, as two 32-bit little-endian integers. The stream is `root.json`, its signature, then the update file (manifest body, manifest signature, firmware image).
+2. The updater writes the stream in chunks of at most 4,096 bytes. The backend keeps `root.json`, its signature and the 192-byte manifest in memory. When it has them, it checks, in this order: the signature of `root.json` against `root.pub`, the length, the magic, the format version, the image kind and the reserved bytes of the manifest, the manifest signature against the firmware keys of `root.json`, the board, the partition table digest, the security version (section 8) and the image size against the slot size. It writes nothing before all checks pass.
+3. For the firmware image, the backend erases each 4 KiB sector of the inactive slot immediately before the first write to it. It updates a SHA-256 state with each chunk.
 4. `FINISH`. The backend reads the inactive slot back from flash, computes its SHA-256 and compares it with `image_sha256`. It also checks the image header of the platform.
 5. `ACTIVATE`. The backend marks the inactive slot for a trial boot. It does not restart the board.
 6. The updater asks for a restart through the system lifecycle (Core record 0036).
@@ -221,6 +226,7 @@ RAM bound on the device, for an image of any size:
 | Item | Size |
 | --- | --- |
 | Chunk buffer of the updater | 4,096 bytes |
+| `root.json` and its signature, on the heap until the manifest check | At most 65,536 bytes for `root.json` |
 | Update manifest | 192 bytes |
 | Signed message on the stack | 158 bytes |
 | SHA-256 state | About 120 bytes (package_manager `verification` README, native build) |
@@ -271,7 +277,7 @@ After a rollback, the firmware finds the other slot in the `Aborted` state. It r
 
 A rollback after a failed trial boot is a functional revert. Anti-rollback is a security function: it prevents the installation of an old firmware image that has a known vulnerability. The two are separate.
 
-- Each firmware image has a `security_version`. It is a constant of the board crate. It increases only when a release fixes a vulnerability that must not return. It is not the Xila version.
+- Each firmware image has a `security_version`. The firmware build takes it from `XILA_FIRMWARE_SECURITY_VERSION` (0 when it is not set). It increases only when a release fixes a vulnerability that must not return. It is not the Xila version.
 - The update manifest carries the same number in a signed field.
 - The floor of a device is the `security_version` of its running firmware image.
 - The backend refuses an update manifest with a `security_version` lower than the floor (`Error::SecurityVersion`).
@@ -307,7 +313,7 @@ The firmware formats the storage partition when it finds no file system. During 
 | Host update | nanoflash update manifest | `firmware-a`, erased `update-state` | Kept |
 | Over-the-air update | Updater program on the device | Inactive slot, `update-state` | Kept |
 
-Before a host update, the `xila` command line verifies the update file on the computer with the same manifest check as the device: signature, board, layout revision and SHA-256. On a board without Secure Boot, this check protects against a wrong or damaged file. It does not protect against a person with physical access to the board.
+Before a host update, the `xila` command line verifies the update file on the computer with the same manifest check as the device: signature, board, partition table digest and SHA-256. On a board without Secure Boot, this check protects against a wrong or damaged file. It does not protect against a person with physical access to the board.
 
 Flashing and serial-port access stay with the maintainer or a session that the maintainer authorises (workspace `AGENTS.md`).
 
@@ -538,7 +544,7 @@ Update time, estimate, not measured: the copy erases and writes the image once, 
 
 | Check | Two slots | One slot with copy hook |
 | --- | --- | --- |
-| Signature of the manifest, board, layout revision, security version | Firmware, before the first write | Firmware, before it writes the record |
+| Signature of the manifest, board, partition table digest, security version | Firmware, before the first write | Firmware, before it writes the record |
 | SHA-256 of the transferred bytes | Firmware, on the inactive slot at `FINISH` | Firmware, on the file in LittleFS. Then the copy hook, before its first erase. |
 | SHA-256 of the firmware image | Firmware, on the inactive slot | Copy hook, on the firmware partition after the copy |
 | Image check at each boot without Secure Boot | ESP-IDF bootloader: appended SHA-256 of the image, integrity only | Same |
