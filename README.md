@@ -57,7 +57,11 @@ validating compatibility. Updating a submodule does not push to that repository.
   Rust toolchain and opt-in mr-boxington cache; the caller decides its cache
   generation/mode and retains its own `mise.ci.toml` tasks. It does not set
   `CARGO_INCREMENTAL`: Cargo 1.99 and later turn incremental compilation off
-  when `CI` is set.
+  when `CI` is set. The toolchain task has a limit of 5 minutes, so that a
+  download that stops does not hold the runner until the job limit. After a
+  failure or a timeout, the action removes each toolchain that the task added
+  and runs the task one more time. The limit needs `setsid` and `timeout`
+  (Linux); without them, the task runs one time without a limit.
 - `mise_version` in `mise/shared.toml`: the mise version that every workspace
   workflow and composite action installs (input `mise-version` of the actions).
   `workspace:validate` checks each use of `jdx/mise-action`. Consumer
