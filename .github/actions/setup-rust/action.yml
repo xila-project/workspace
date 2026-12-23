@@ -45,7 +45,27 @@ runs:
       env:
         MISE_ENV: ci
         XILA_TOOLCHAIN_TASK: ${{ inputs.toolchain-task }}
-      run: mise run "$XILA_TOOLCHAIN_TASK"
+      run: |
+        set -euo pipefail
+        # A download that stops must not hold the runner until the job limit (#74).
+        type setsid timeout >/dev/null 2>&1 || exec mise run "$XILA_TOOLCHAIN_TASK"
+        attempt() {
+          setsid timeout --kill-after=30s 5m mise run "$XILA_TOOLCHAIN_TASK" &
+          session=$!
+          wait "$session" && return
+          # mise starts rustup in its own process group, so the time limit does not stop rustup.
+          pkill -KILL --session "$session" || true
+          return 1
+        }
+        toolchains() { { rustup toolchain list --quiet 2>/dev/null || true; } | sort; }
+        before=$(toolchains)
+        attempt && exit 0
+        echo "::warning::The toolchain task failed or did not end in 5 minutes. It runs one more time."
+        # rustup cannot continue a partial installation. Remove each toolchain that this step added.
+        for toolchain in $(comm -13 <(echo "$before") <(toolchains)); do
+          rustup toolchain uninstall "$toolchain"
+        done
+        attempt
     - name: "Setup | mr-boxington build cache"
       if: ${{ inputs.cache-enabled == 'true' }}
       uses: jdx/mr-boxington-action@v1
