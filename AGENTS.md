@@ -49,6 +49,7 @@ platforms       ← core, applications (dev-dependencies only, for tests)
 - **Registry entry** pins the archive (HTTPS URL, SHA-256 and size) and, for each package identifier and version, the one package key and its generation that must sign the archive.
 - **Package key** signs the `.xpk` manifest and its SHA-256 file inventory.
 - Devices pin the root key (`root.pub`); installation verifies root key → repository key → registry entry → package key → package signature → file hashes. The repository key is a delegate of the root key, so a new `root.json` replaces it without a firmware update. Keep the keys separate, and never treat a repository key or a package key as a trust anchor.
+- **Fleet key** signs only fleet lists: the exact packages that a group of devices must run. The fleet source that serves them is separate from each registry. The fleet key selects packages, and never replaces a check of the chain above ([decision record 0025](documentation/decisions/0025-fleet-source-outside-the-registry.md)).
 - Key changes use signed rotation records: a rotation binds the package identifier, the next generation and both keys, and carries the previous key's signature. An update must be signed by the pinned package key, or by a key that a rotation record signed with the previous key authorizes.
 
 This is the chain of [decision record 0014](documentation/decisions/0014-package-trust-chain-revision.md), with the per-package keys of [package_manager#95](https://github.com/xila-project/package_manager/pull/95).

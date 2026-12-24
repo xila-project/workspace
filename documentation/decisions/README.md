@@ -26,3 +26,4 @@ This folder holds the decision records of the Xila workspace. Each record is one
 | [0020](0020-make-cryptographic-algorithms-replaceable.md) | Make cryptographic algorithms replaceable | Accepted | 2026-12-08 |
 | [0021](0021-ram-and-flash-memory-same-weight.md) | RAM and flash memory with the same weight | Accepted, supersedes 0017 | 2026-12-08 |
 | [0022](0022-rust-1-100-everywhere.md) | Rust 1.100 everywhere | Accepted, supersedes 0007 | 2026-12-10 |
+| [0025](0025-fleet-source-outside-the-registry.md) | Give each group of devices its packages from a fleet source, not from the registry | Accepted | 2026-12-25 |
