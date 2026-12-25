@@ -169,6 +169,45 @@ def check_board_files(directory):
             raise ValueError(f"the Platforms board release file {name} is not a regular file")
 
 
+def check_inventory(directory, board, revision, images):
+    """Check one `inventory-BOARD` artifact of Platforms against the board images beside it."""
+    document_name = f"{board}.cdx.json"
+    names = {document_name, f"{board}.licenses.txt"}
+    found = {path.name for path in directory.iterdir()}
+    if found != names:
+        raise ValueError(
+            f"the Platforms inventory of {board} does not match: "
+            f"missing {sorted(names - found) or 'none'}, unexpected {sorted(found - names) or 'none'}"
+        )
+    for name in names:
+        path = directory / name
+        if not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"the Platforms inventory file {name} is not a regular file with content")
+    try:
+        document = json.loads((directory / document_name).read_bytes())
+        image = document["metadata"]["component"]
+        described = {
+            item["name"]: {entry["alg"]: entry["content"] for entry in item["hashes"]}.get("SHA-256")
+            for item in image["components"]
+        }
+        identity = (document["bomFormat"], image["name"], image["version"])
+    except (ValueError, KeyError, TypeError) as error:
+        raise ValueError(f"{document_name} is not a component inventory: {error!r}") from error
+    if identity != ("CycloneDX", f"xila-{board}", revision):
+        raise ValueError(f"{document_name} does not describe {board} at Platforms {revision}")
+    digests = {}
+    for path in images:
+        with path.open("rb") as stream:
+            digests[path.name] = hashlib.file_digest(stream, "sha256").hexdigest()
+    if described != digests:
+        raise ValueError(f"{document_name} does not describe the release images of {board}")
+
+
+def board_images(board):
+    names = {f"{board}.bin", f"{board}-storage.img", f"{board}-bootloader.bin"}
+    return sorted(names & BOARD_RELEASE_FILES)
+
+
 def check_sdk_artifacts(targets, artifacts, run):
     built = {name.removeprefix("xila-sdk-") for name in artifacts if name.startswith("xila-sdk-")}
     missing = sorted(set(targets) - built)
@@ -196,6 +235,16 @@ def collect_downloads(revisions, version, output, targets, core_run):
         check_board_files(boards)
         for name in sorted(BOARD_RELEASE_FILES):
             shutil.copyfile(boards / name, output / name)
+        # The inventories are separate artifacts of the same run. SHA256SUMS covers the copies.
+        for board in BOARDS:
+            inventory = staging / f"inventory-{board}"
+            download(PLATFORMS, platforms_run, f"inventory-{board}", inventory)
+            check_inventory(
+                inventory, board, revisions["platforms"],
+                [output / name for name in board_images(board)],
+            )
+            for path in inventory.iterdir():
+                shutil.copyfile(path, output / path.name)
 
         browser_run = find_run(PLATFORMS, "demo.yml", "workflow_run", revisions["platforms"])
         download(PLATFORMS, browser_run, "xila-native-seed", native)
