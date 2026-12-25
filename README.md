@@ -70,6 +70,10 @@ validating compatibility. Updating a submodule does not push to that repository.
   mismatch (decision 0019).
 - `.github/workflows/quality.yml`: reusable formatting/actionlint workflow for
   Xila repositories, to be adopted as consumers are migrated.
+- `.github/actions/setup-inventory/`: composite action that exports the
+  directory of `scripts/inventory/component_inventory.py` (as `path` and
+  `XILA_COMPONENT_INVENTORY_PATH`) at the pinned workspace commit, without
+  another checkout.
 - `.github/workflows/ci.yml`: workspace-only integration gate using pinned
   submodules. Native dependencies are owned by Platforms' `mise.ci.toml` and
   applied through its `ci:packages-host` task from

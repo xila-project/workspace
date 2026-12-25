@@ -1,0 +1,20 @@
+name: Expose the Xila component inventory module
+description: Export the directory of the shared CycloneDX component inventory module at the pinned workspace commit
+outputs:
+  path:
+    description: Directory containing component_inventory.py
+    value: ${{ steps.export.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - name: "Setup | Export component inventory module path"
+      id: export
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        directory="$(cd "$ACTION_PATH/../../../scripts/inventory" && pwd)"
+        test -f "$directory/component_inventory.py"
+        echo "path=$directory" >> "$GITHUB_OUTPUT"
+        echo "XILA_COMPONENT_INVENTORY_PATH=$directory" >> "$GITHUB_ENV"

@@ -58,6 +58,10 @@ run = "python3 scripts/release/validate.py"
 description = "Test release candidate validation"
 run = "python3 -m unittest discover -s scripts/release -v"
 
+[tasks."inventory:test"]
+description = "Test the shared CycloneDX component inventory module"
+run = "python3 -m unittest discover -s scripts/inventory -v"
+
 [tasks."integration:metadata"]
 description = "Resolve the Xila multi-repository Cargo graph with local source patches"
 tools.rust = { version = "{{ vars.rust_version }}", profile = "minimal" }
