@@ -165,8 +165,11 @@ After the workspace pull request merges, run **Xila release** from
 workspace `main` with the proposed `vX.Y.Z` tag and the preceding Xila tag.
 Leave the preceding tag empty for the first release. The workflow checks
 versions and lockfiles, runs integration checks and assembles downloads from
-successful Core and Platforms CI runs for the pinned commits. It uploads one
-Actions artifact containing the downloads, checksums, revisions and notes. If
+successful Core and Platforms CI runs for the pinned commits. For each
+released board, the downloads include the CycloneDX component inventory
+(`BOARD.cdx.json`) and the license texts (`BOARD.licenses.txt`). The assembly
+fails if an inventory does not describe the board images beside it. It uploads
+one Actions artifact containing the downloads, checksums, revisions and notes. If
 cross-repository Actions artifact access requires a separate token, configure
 `XILA_ARTIFACTS_READ_TOKEN` with read access to Actions in Core and Platforms.
 

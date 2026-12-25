@@ -1,3 +1,5 @@
+import hashlib
+import json
 import subprocess
 import tempfile
 import unittest
@@ -5,7 +7,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 import assemble
-from assemble import BOARD_RELEASE_FILES, check_board_files, check_sdk_artifacts, run_artifacts, sdk_targets
+from assemble import (
+    BOARD_RELEASE_FILES, board_images, check_board_files, check_inventory, check_sdk_artifacts,
+    run_artifacts, sdk_targets,
+)
 
 CORE = Path("repositories/core")
 REVISION = "a" * 40
@@ -120,6 +125,79 @@ class BoardFileTests(unittest.TestCase):
             (directory / "wt32-sc01.bin").mkdir()
             with self.assertRaisesRegex(ValueError, "wt32-sc01.bin is not a regular file"):
                 check_board_files(directory)
+
+
+class InventoryTests(unittest.TestCase):
+    BOARD = "wt32-sc01"
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        self.images = []
+        files = []
+        for name in board_images(self.BOARD):
+            path = root / name
+            path.write_bytes(name.encode())
+            self.images.append(path)
+            digest = hashlib.sha256(name.encode()).hexdigest()
+            files.append({"name": name, "hashes": [{"alg": "SHA-256", "content": digest}]})
+        self.document = {
+            "bomFormat": "CycloneDX",
+            "metadata": {"component": {"name": f"xila-{self.BOARD}", "version": REVISION, "components": files}},
+        }
+        self.directory = root / "inventory"
+        self.directory.mkdir()
+        self.inventory = self.directory / f"{self.BOARD}.cdx.json"
+        self.licenses = self.directory / f"{self.BOARD}.licenses.txt"
+        self.inventory.write_text(json.dumps(self.document))
+        self.licenses.write_text("license texts")
+
+    def check(self):
+        check_inventory(self.directory, self.BOARD, REVISION, self.images)
+
+    def test_names_the_images_of_each_board(self):
+        self.assertEqual(board_images("nano-33-ble"), ["nano-33-ble-storage.img", "nano-33-ble.bin"])
+        self.assertEqual(
+            board_images("wt32-sc01"), ["wt32-sc01-bootloader.bin", "wt32-sc01-storage.img", "wt32-sc01.bin"],
+        )
+
+    def test_accepts_the_inventory_of_the_images(self):
+        self.check()
+
+    def test_rejects_a_missing_file(self):
+        self.licenses.unlink()
+        with self.assertRaisesRegex(ValueError, "missing \\['wt32-sc01.licenses.txt'\\]"):
+            self.check()
+
+    def test_rejects_an_additional_file(self):
+        (self.directory / "wt32-sc01-plus.cdx.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError, "unexpected \\['wt32-sc01-plus.cdx.json'\\]"):
+            self.check()
+
+    def test_rejects_an_empty_file(self):
+        self.licenses.write_bytes(b"")
+        with self.assertRaisesRegex(ValueError, "licenses.txt is not a regular file with content"):
+            self.check()
+
+    def test_rejects_a_damaged_document(self):
+        text = json.dumps(self.document)
+        for damaged in (text[:len(text) // 2], "[]", "{}", '{"metadata": {"component": {"components": [1]}}}'):
+            with self.subTest(damaged=damaged):
+                self.inventory.write_text(damaged)
+                with self.assertRaisesRegex(ValueError, "is not a component inventory"):
+                    self.check()
+
+    def test_rejects_the_inventory_of_another_commit(self):
+        self.document["metadata"]["component"]["version"] = "b" * 40
+        self.inventory.write_text(json.dumps(self.document))
+        with self.assertRaisesRegex(ValueError, "does not describe wt32-sc01 at Platforms"):
+            self.check()
+
+    def test_rejects_a_damaged_image(self):
+        self.images[0].write_bytes(b"other content")
+        with self.assertRaisesRegex(ValueError, "does not describe the release images"):
+            self.check()
 
 
 class SdkArtifactTests(unittest.TestCase):
