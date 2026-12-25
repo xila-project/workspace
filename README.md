@@ -213,6 +213,7 @@ change a design that a record covers.
 - [0020. Make cryptographic algorithms replaceable](documentation/decisions/0020-make-cryptographic-algorithms-replaceable.md)
 - [0021. RAM and flash memory with the same weight](documentation/decisions/0021-ram-and-flash-memory-same-weight.md)
 - [0022. Rust 1.100 everywhere](documentation/decisions/0022-rust-1-100-everywhere.md)
+- [0024. Package trust chain with followed root versions and an enforced index expiry](documentation/decisions/0024-package-trust-chain-with-root-versions.md)
 <!-- xila:footer:start -->
 
 ---

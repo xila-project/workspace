@@ -1,6 +1,6 @@
 # 0014. Package trust chain with root key and pinned package key
 
-- Status: Accepted, supersedes 0002
+- Status: Superseded by 0024
 - Date: 2026-11-28
 - Source: Recorded (https://github.com/xila-project/package_manager/issues/94, https://github.com/xila-project/registry/issues/3)
 - Crates: all

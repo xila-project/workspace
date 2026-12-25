@@ -17,7 +17,7 @@ This folder holds the decision records of the Xila workspace. Each record is one
 | [0011](0011-d2-diagrams-only.md) | D2 diagrams only | Accepted | 2026-11-24 |
 | [0012](0012-naming-and-writing-style-rules.md) | Naming and writing style rules in every repository | Accepted | 2026-11-24 |
 | [0013](0013-prefer-existing-maintained-crates.md) | Prefer existing maintained crates | Accepted | 2026-11-25 |
-| [0014](0014-package-trust-chain-revision.md) | Package trust chain with root key and pinned package key | Accepted, supersedes 0002 | 2026-11-28 |
+| [0014](0014-package-trust-chain-revision.md) | Package trust chain with root key and pinned package key | Superseded by 0024 | 2026-11-28 |
 | [0015](0015-non-essential-features-behind-cargo-features.md) | Non-essential features behind Cargo features | Accepted | 2026-11-28 |
 | [0016](0016-no-shared-mise-tasks-through-git-includes.md) | No shared mise tasks through git includes | Rejected | 2026-11-28 |
 | [0017](0017-optimization-objective-and-priority-order.md) | Optimization objective and priority order | Superseded by 0021 | 2026-11-29 |
@@ -26,3 +26,4 @@ This folder holds the decision records of the Xila workspace. Each record is one
 | [0020](0020-make-cryptographic-algorithms-replaceable.md) | Make cryptographic algorithms replaceable | Accepted | 2026-12-08 |
 | [0021](0021-ram-and-flash-memory-same-weight.md) | RAM and flash memory with the same weight | Accepted, supersedes 0017 | 2026-12-08 |
 | [0022](0022-rust-1-100-everywhere.md) | Rust 1.100 everywhere | Accepted, supersedes 0007 | 2026-12-10 |
+| [0024](0024-package-trust-chain-with-root-versions.md) | Package trust chain with followed root versions and an enforced index expiry | Accepted, supersedes 0014 | 2026-12-22 |
