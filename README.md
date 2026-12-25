@@ -213,6 +213,7 @@ change a design that a record covers.
 - [0020. Make cryptographic algorithms replaceable](documentation/decisions/0020-make-cryptographic-algorithms-replaceable.md)
 - [0021. RAM and flash memory with the same weight](documentation/decisions/0021-ram-and-flash-memory-same-weight.md)
 - [0022. Rust 1.100 everywhere](documentation/decisions/0022-rust-1-100-everywhere.md)
+- [0023. Firmware updates with two slots, rollback and a signed update manifest](documentation/decisions/0023-firmware-updates-with-two-slots-and-rollback.md) (proposed), with the [firmware update specification](documentation/specifications/firmware-update.md)
 <!-- xila:footer:start -->
 
 ---
