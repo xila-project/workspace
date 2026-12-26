@@ -26,6 +26,11 @@ The optional `working-directory` and `cache-dependency-path` inputs support
 subprojects. Set `install-dependencies: "false"` for a job that only
 needs the pinned Node toolchain.
 
+Set `export-github-token: "true"` to export `github.token` as
+`MISE_GITHUB_TOKEN` for later steps. The default is `"false"`. Enable it only
+in jobs that have `contents: read` and no other permission. Do not enable it
+in jobs that have a write permission.
+
 Use a **full commit SHA from workspace/main**, not a branch or tag, so
 that consumers review updates before taking them.
 

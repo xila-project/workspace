@@ -32,6 +32,14 @@ inputs:
     description: Cargo workspace containing the cached target directory
     required: false
     default: .
+  export-github-token:
+    description: >-
+      Export github.token as MISE_GITHUB_TOKEN for later steps so mise tool
+      downloads avoid the unauthenticated GitHub rate limit. Enable this only
+      in jobs with contents: read and no other permission. Do not enable this in
+      jobs with a write permission.
+    required: false
+    default: "false"
 runs:
   using: composite
   steps:
@@ -39,6 +47,21 @@ runs:
       uses: jdx/mise-action@v5.2.2
       with:
         version: ${{ inputs.mise-version }}
+    - name: "Setup | Export GitHub token for mise"
+      if: ${{ inputs.export-github-token == 'true' }}
+      shell: bash
+      env:
+        XILA_GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        if [[ -z "$XILA_GITHUB_TOKEN" ]]; then
+          exit 0
+        fi
+        if [[ "$XILA_GITHUB_TOKEN" == *$'\n'* || "$XILA_GITHUB_TOKEN" == *$'\r'* ]]; then
+          echo "::error::github.token contains a newline"
+          exit 1
+        fi
+        printf 'MISE_GITHUB_TOKEN=%s\n' "$XILA_GITHUB_TOKEN" >> "$GITHUB_ENV"
     - name: "Setup | Pinned Rust toolchain"
       id: toolchain
       shell: bash

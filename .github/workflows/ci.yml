@@ -51,6 +51,7 @@ jobs:
           # run `cargo metadata` there and fail the job.
           cache-mode: objects
           cache-generation: v1-workspace-integration
+          export-github-token: "true"
       - name: "Validate | Xila workspace versions"
         run: mise run release:version
       - name: "Setup | Native build dependencies via mise"
