@@ -25,14 +25,16 @@ def github(*arguments):
 def find_run(repository, workflow, event, revision):
     arguments = [
         "run", "list", "--repo", repository, "--workflow", workflow,
-        "--event", event, "--branch", "main", "--status", "success",
+        "--event", event, "--status", "success",
         "--json", "databaseId,displayTitle,headSha",
     ]
     if event == "workflow_run":
         # The browser build checks out the triggering CI SHA. Its own workflow
         # run may be associated with a newer default-branch SHA.
-        arguments += ["--limit", "100"]
+        arguments += ["--branch", "main", "--limit", "100"]
     else:
+        # The run of the merge queue has the branch of the queue. Its commit is the
+        # commit on `main`.
         arguments += ["--commit", revision]
     for run in json.loads(github(*arguments)):
         if event == "workflow_run":
@@ -223,7 +225,8 @@ def collect_downloads(revisions, version, output, targets, core_run):
     major_minor = ".".join(version.split(".")[:2])
     with tempfile.TemporaryDirectory() as temporary:
         staging = Path(temporary)
-        platforms_run = find_run(PLATFORMS, "ci.yml", "push", revisions["platforms"])
+        platforms_run = find_run(PLATFORMS, "ci.yml", "merge_group", revisions["platforms"])
+        boards_run = find_run(PLATFORMS, "boards.yml", "merge_group", revisions["platforms"])
         native = staging / "native"
         download(PLATFORMS, platforms_run, "xila-native-linux-x86_64", native)
         binary = native / "native_example"
@@ -231,14 +234,14 @@ def collect_downloads(revisions, version, output, targets, core_run):
         # Only device firmware is released. The Espressif CI images are built
         # with QEMU-only features (virtual display, no entropy source).
         boards = staging / "boards"
-        download(PLATFORMS, platforms_run, "xila-nano-33-ble", boards)
+        download(PLATFORMS, boards_run, "xila-nano-33-ble", boards)
         check_board_files(boards)
         for name in sorted(BOARD_RELEASE_FILES):
             shutil.copyfile(boards / name, output / name)
         # The inventories are separate artifacts of the same run. SHA256SUMS covers the copies.
         for board in BOARDS:
             inventory = staging / f"inventory-{board}"
-            download(PLATFORMS, platforms_run, f"inventory-{board}", inventory)
+            download(PLATFORMS, boards_run, f"inventory-{board}", inventory)
             check_inventory(
                 inventory, board, revisions["platforms"],
                 [output / name for name in board_images(board)],
@@ -318,7 +321,7 @@ def main():
         if output.exists():
             raise ValueError(f"{output} already exists: move it away before a new candidate")
         targets = sdk_targets(ROOT / "repositories/core", revisions["core"])
-        core_run = find_run(CORE, "ci.yml", "push", revisions["core"])
+        core_run = find_run(CORE, "ci.yml", "merge_group", revisions["core"])
         check_sdk_artifacts(targets, run_artifacts(CORE, core_run), core_run)
         output.mkdir(parents=True)
         try:
