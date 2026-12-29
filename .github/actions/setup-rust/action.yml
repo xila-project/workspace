@@ -116,6 +116,13 @@ runs:
         cache-generation: ${{ inputs.cache-generation }}
         working-directory: ${{ inputs.working-directory }}
         save-on-workflow-dispatch: ${{ inputs.save-on-workflow-dispatch }}
+        # The action puts the commit in the key of an objects entry. Each run on
+        # the default branch then saves a new entry, and a few of them fill the
+        # quota of the repository. With the lock files in the key, a run that
+        # restores its exact key saves nothing. Empty values keep the keys of
+        # the action.
+        cache-key: ${{ inputs.cache-mode == 'objects' && format('mbx-{0}-{1}-{2}-{3}-{4}', runner.os, runner.arch, inputs.cache-generation, steps.toolchain.outputs.version, hashFiles('**/Cargo.lock')) || '' }}
+        restore-keys: ${{ inputs.cache-mode == 'objects' && format('mbx-{0}-{1}-{2}-{3}-', runner.os, runner.arch, inputs.cache-generation, steps.toolchain.outputs.version) || '' }}
     - name: "Setup | Optional Cargo wrapper"
       if: ${{ inputs.cache-enabled == 'true' }}
       shell: bash
