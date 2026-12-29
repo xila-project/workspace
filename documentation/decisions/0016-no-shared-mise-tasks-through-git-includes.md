@@ -30,6 +30,7 @@ Rejected. mise accepts shared tasks only through `[task_config] includes` with a
 
 - The closing issues workspace#35, core#934, platforms#262, applications#246 and tools#14 record this reason.
 - If mise ships a stable, local include mechanism, this decision can be revisited with a new record.
+- The action `setup-rust` installs the `rust_version` variable of a repository that has no `ci:toolchain` task. A repository with a plain toolchain therefore does not keep this task.
 
 ## References
 
