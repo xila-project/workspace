@@ -9,9 +9,17 @@ inputs:
     required: false
     default: "2026.12.0"
   toolchain-task:
-    description: mise task that emits version=<toolchain> to GITHUB_OUTPUT
+    description: >-
+      mise task that emits version=<toolchain> to GITHUB_OUTPUT. When empty, the
+      action runs the task ci:toolchain if the caller has it. If not, the action
+      installs the rust_version variable of the mise configuration in
+      toolchain-directory.
     required: false
-    default: ci:toolchain
+    default: ""
+  toolchain-directory:
+    description: Directory whose mise configuration declares rust_version
+    required: false
+    default: .
   cache-enabled:
     description: Enable mr-boxington for subsequent mise tasks
     required: false
@@ -68,12 +76,19 @@ runs:
       env:
         MISE_ENV: ci
         XILA_TOOLCHAIN_TASK: ${{ inputs.toolchain-task }}
+        XILA_TOOLCHAIN_DIRECTORY: ${{ inputs.toolchain-directory }}
       run: |
         set -euo pipefail
+        install=(mise run "${XILA_TOOLCHAIN_TASK:-ci:toolchain}")
+        if [[ -z "$XILA_TOOLCHAIN_TASK" ]] && ! mise tasks info ci:toolchain >/dev/null 2>&1; then
+          version=$(mise --cd "$XILA_TOOLCHAIN_DIRECTORY" vars rust_version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          install=(rustup toolchain install "$version" --profile minimal)
+        fi
         # A download that stops must not hold the runner until the job limit (#74).
-        type setsid timeout >/dev/null 2>&1 || exec mise run "$XILA_TOOLCHAIN_TASK"
+        type setsid timeout >/dev/null 2>&1 || exec "${install[@]}"
         attempt() {
-          setsid timeout --kill-after=30s 5m mise run "$XILA_TOOLCHAIN_TASK" &
+          setsid timeout --kill-after=30s 5m "${install[@]}" &
           session=$!
           wait "$session" && return
           # mise starts rustup in its own process group, so the time limit does not stop rustup.
@@ -83,7 +98,7 @@ runs:
         toolchains() { { rustup toolchain list --quiet 2>/dev/null || true; } | sort; }
         before=$(toolchains)
         attempt && exit 0
-        echo "::warning::The toolchain task failed or did not end in 5 minutes. It runs one more time."
+        echo "::warning::The toolchain installation failed or did not end in 5 minutes. It runs one more time."
         # rustup cannot continue a partial installation. Remove each toolchain that this step added.
         for toolchain in $(comm -13 <(echo "$before") <(toolchains)); do
           rustup toolchain uninstall "$toolchain"
