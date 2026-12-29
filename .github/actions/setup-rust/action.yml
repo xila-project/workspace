@@ -108,6 +108,9 @@ runs:
       if: ${{ inputs.cache-enabled == 'true' }}
       uses: jdx/mr-boxington-action@v1
       with:
+        # Without a version, the action installs the newest release. A release
+        # is visible before its files are, and each job then fails.
+        version: "2.6.1"
         toolchain: ${{ steps.toolchain.outputs.version }}
         github-cache-mode: ${{ inputs.cache-mode }}
         cache-generation: ${{ inputs.cache-generation }}
