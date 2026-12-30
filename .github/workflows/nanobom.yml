@@ -57,8 +57,8 @@ jobs:
           fi
           echo "project=$project" >> "$GITHUB_OUTPUT"
       - name: "Scan | Generate and upload source SBOM"
-        # nanobom-action v1.1.1; its Syft generator does not execute project builds.
-        uses: AlixANNERAUD/nanobom-action@5860bbf2b8b32a42d57f725c548f7be224c5fc03
+        # nanobom-action v1.3.1; its Syft generator does not execute project builds.
+        uses: AlixANNERAUD/nanobom-action@6b31a49616ed90377bf1ef0e1ce3330e02a43bac
         with:
           url: ${{ vars.NANOBOM_URL || 'https://vulnerabilities.xila.dev' }}
           organization: ${{ vars.NANOBOM_ORGANIZATION || 'xila' }}
