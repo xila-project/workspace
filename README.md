@@ -70,6 +70,12 @@ validating compatibility. Updating a submodule does not push to that repository.
   mismatch (decision 0019).
 - `.github/workflows/quality.yml`: reusable formatting/actionlint workflow for
   Xila repositories, to be adopted as consumers are migrated.
+- `.github/workflows/codeql.yml`: reusable CodeQL analysis for the repositories
+  with Rust code. A pull request analyses every language except Rust. The run on
+  `main` and the weekly run include Rust, so look at the alerts after a merge.
+  The caller gives `security-events: write` and the list of languages. The
+  default CodeQL configuration of GitHub must be off in the repository, because
+  GitHub refuses the results of a workflow while it is on.
 - `.github/workflows/ci.yml`: workspace-only integration gate using pinned
   submodules. Native dependencies are owned by Platforms' `mise.ci.toml` and
   applied through its `ci:packages-host` task from

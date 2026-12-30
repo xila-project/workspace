@@ -1,0 +1,42 @@
+name: Shared CodeQL analysis
+on:
+  workflow_call:
+    inputs:
+      languages:
+        description: "JSON list of CodeQL languages, for example [\"actions\", \"rust\"]"
+        type: string
+        required: true
+permissions: {}
+# Only the newest commit of a branch needs an analysis.
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  analyze:
+    name: "Analyze (${{ matrix.language }})"
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJSON(inputs.languages) }}
+        # The analysis of Rust is the slowest check, so a pull request does not
+        # wait for it. The run on `main` and the weekly run include it.
+        exclude: ${{ fromJSON(github.event_name == 'pull_request' && '[{"language":"rust"}]' || '[]') }}
+    steps:
+      - name: "Setup | Checkout sources"
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: "Setup | CodeQL"
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - name: "Analyze | ${{ matrix.language }}"
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"
