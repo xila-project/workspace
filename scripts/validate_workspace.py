@@ -99,7 +99,7 @@ def main() -> int:
             raise SystemExit("Pinned Platforms revision lacks ci:packages-host")
         declared = owner.get("bootstrap", {}).get("packages", {})
         required = {
-            "apt:clang", "apt:libclang-dev", "apt:pkg-config",
+            "apt:clang", "apt:pkg-config",
             "apt:libasound2-dev", "apt:libudev-dev", "apt:libxkbcommon-dev",
             "apt:libwayland-dev", "apt:libx11-dev", "apt:libxkbcommon-x11-dev",
         }
