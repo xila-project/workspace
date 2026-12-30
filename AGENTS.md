@@ -4,7 +4,7 @@ This is the Xila **multi-repository workspace**: it orchestrates the public `xil
 
 Layout:
 
-- `repositories/<name>/`: Git submodules, one per active public repository (`core`, `platforms`, `applications`, `package_manager`, `registry`, `tools`, `website`, `brand`, `media`, `package-action`, `wasm_application_template`, `native_c_application_template`, `native_rust_application_template`, `.github`). Private and archived repositories are deliberately excluded.
+- `repositories/<name>/`: Git submodules, one per active public repository (`core`, `platforms`, `applications`, `package_manager`, `registry`, `tools`, `website`, `brand`, `media`, `package-action`, `web_interface`, `board_manager`, `wasm_application_template`, `wasm_c_application_template`, `wasm_zig_application_template`, `native_c_application_template`, `native_rust_application_template`, `native_zig_application_template`, `.github`). Private and archived repositories are deliberately excluded.
 - `mise.toml`: workspace tasks. `mise/shared.toml`: version pins in `[vars]` and the Cargo wrapper; consumer repositories may include it from a pinned workspace revision, so treat its variables as a public interface.
 - `scripts/validate_workspace.py`: offline validation of `.gitmodules`, gitlinks and CI invariants.
 - `scripts/integration/check.sh`: cross-repository Cargo graph resolution of Platforms and `tools` (`metadata`) and native/Wasm builds, including the `xila` command line (`check`), using Platforms' `tools/dev/local_overrides.py` to patch Cargo dependencies to the local submodule sources.
@@ -68,6 +68,8 @@ These apply in the workspace and in every submodule. A submodule's own `AGENTS.m
 | `website` | [`website/AGENTS.md`](https://github.com/xila-project/website/blob/main/AGENTS.md) |
 | `brand` | [`brand/AGENTS.md`](https://github.com/xila-project/brand/blob/main/AGENTS.md) |
 | `media` | [`media/AGENTS.md`](https://github.com/xila-project/media/blob/main/AGENTS.md) |
+| `web_interface` | [`web_interface/AGENTS.md`](https://github.com/xila-project/web_interface/blob/main/AGENTS.md) |
+| `board_manager` | [`board_manager/AGENTS.md`](https://github.com/xila-project/board_manager/blob/main/AGENTS.md) |
 | `registry`, `package-action`, the application templates, `.github` | No file of their own: this file and their README apply |
 
 - **Language.** Plain English in code, comments, documentation, commit messages, pull requests and issues. Spell words out in identifiers and text (`device`, not `dev`; `directory`, not `dir`; `configuration`, not `config`) unless an external API, format or existing path imposes the short form.

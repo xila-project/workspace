@@ -54,3 +54,23 @@
 	path = repositories/package-action
 	url = https://github.com/xila-project/package-action.git
 	branch = main
+[submodule "repositories/web_interface"]
+	path = repositories/web_interface
+	url = https://github.com/xila-project/web_interface.git
+	branch = main
+[submodule "repositories/wasm_c_application_template"]
+	path = repositories/wasm_c_application_template
+	url = https://github.com/xila-project/wasm_c_application_template.git
+	branch = main
+[submodule "repositories/wasm_zig_application_template"]
+	path = repositories/wasm_zig_application_template
+	url = https://github.com/xila-project/wasm_zig_application_template.git
+	branch = main
+[submodule "repositories/native_zig_application_template"]
+	path = repositories/native_zig_application_template
+	url = https://github.com/xila-project/native_zig_application_template.git
+	branch = main
+[submodule "repositories/board_manager"]
+	path = repositories/board_manager
+	url = https://github.com/xila-project/board_manager.git
+	branch = main
